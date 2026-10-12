@@ -1,4 +1,6 @@
+import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/navigation/navigation_service.dart';
+import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -66,6 +68,10 @@ enum AppRoutes implements RouteBase {
         return 'Leaderboard';
     }
   }
+
+  String get pageTitle => this == AppRoutes.dashboard
+      ? inject<StringManager>().getText(key: 'welcome_to_wings_dashboard')
+      : title;
 }
 
 class HBRouter {

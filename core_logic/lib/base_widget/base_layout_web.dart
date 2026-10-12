@@ -37,10 +37,8 @@ class BaseLayoutWeb extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Padding(
-              padding: EdgeInsets.only(
-                left: Dimens.dimen_28,
-                top: Dimens.dimen_18,
-                bottom: Dimens.dimen_18,
+              padding: EdgeInsets.symmetric(
+                vertical: Dimens.dimen_18,
               ),
               child: HBImages.getLocalSVGImage(
                 FeatureImages.wingsLogo,
@@ -50,7 +48,7 @@ class BaseLayoutWeb extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: EdgeInsets.only(right: Dimens.dimen_30),
+              padding: EdgeInsets.only(right: Dimens.dimen_28),
               child: HBImages.getLocalSVGImage(
                 FeatureImages.userIcon,
                 context,
@@ -74,7 +72,24 @@ class BaseLayoutWeb extends StatelessWidget {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: child,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: Dimens.dimen_28,
+                      right: Dimens.dimen_28,
+                      top: Dimens.dimen_24,
+                    ),
+                    child: HBTextView(
+                      data: selectedRoute.pageTitle,
+                      style: TextStyles.getDisplayD4Style(),
+                      textColor: HBColors.blackHigh,
+                    ),
+                  ),
+                  Expanded(child: child),
+                ],
+              ),
             ),
           ),
         ],
