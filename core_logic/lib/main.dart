@@ -1,7 +1,18 @@
+import 'package:core_flutter/core/res/dimens/dimens.dart' as dimen;
+import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
-void entry() {
+import 'features/utils/platform_specific_import/platform_url_strategy.dart';
+import 'utility/hb_router.dart';
+import 'utility/injection.dart';
+
+void main() => entry();
+
+Future<void> entry() async {
   WidgetsFlutterBinding.ensureInitialized();
+  configureUrl();
+  await setupSharedPreferenceInjection(setEmptyPrefix: true);
+  await setupLocalInjection();
   runApp(const CoreLogicApp());
 }
 
@@ -10,14 +21,14 @@ class CoreLogicApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const MaterialApp(
+    return MaterialApp.router(
       debugShowCheckedModeBanner: false,
       title: 'Wings Dashboard',
-      home: Scaffold(
-        body: Center(
-          child: Text('Wings Dashboard'),
-        ),
-      ),
+      builder: (context, child) {
+        dimen.Dimens.initDimens(context);
+        return child!;
+      },
+      routerConfig: inject<HBRouter>().router,
     );
   }
 }
