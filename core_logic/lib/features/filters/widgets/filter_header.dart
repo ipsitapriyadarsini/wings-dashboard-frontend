@@ -1,0 +1,65 @@
+import 'package:core_flutter/core/localization/string_manager.dart';
+import 'package:core_flutter/core/res/dimens/dimens.dart';
+import 'package:core_flutter/core/singleton/singleton.dart';
+import 'package:flutter/material.dart';
+
+import '../screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../utils/feature_images.dart';
+import 'filter_header_chip.dart';
+
+/// Filter chips shown above a filterable screen. Tapping a chip opens the shared filter
+/// screen at that chip's tab via [onOpenFilter]; the date chip opens it with no
+/// preselected tab. Counts are placeholders until the filter API is wired.
+class FilterHeader extends StatelessWidget {
+  final String dateLabel;
+  final void Function(ListType? initialType)? onOpenFilter;
+
+  const FilterHeader({
+    super.key,
+    required this.dateLabel,
+    this.onOpenFilter,
+  });
+
+  VoidCallback? _tap(ListType? type) =>
+      onOpenFilter == null ? null : () => onOpenFilter!(type);
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = inject<StringManager>();
+
+    return Padding(
+      padding: EdgeInsets.only(
+        left: Dimens.dimen_28,
+        right: Dimens.dimen_28,
+        top: Dimens.dimen_16,
+        bottom: Dimens.dimen_16,
+      ),
+      child: Wrap(
+        spacing: Dimens.dimen_8,
+        runSpacing: Dimens.dimen_8,
+        children: [
+          FilterHeaderChip(
+            iconPath: FeatureImages.attendanceActive,
+            label: dateLabel,
+            onTap: _tap(null),
+          ),
+          FilterHeaderChip(
+            iconPath: FeatureImages.location,
+            label: '${strings.getText(key: 'city')} (9)',
+            onTap: _tap(ListType.city),
+          ),
+          FilterHeaderChip(
+            iconPath: FeatureImages.company,
+            label: '${strings.getText(key: 'company')} (7)',
+            onTap: _tap(ListType.company),
+          ),
+          FilterHeaderChip(
+            iconPath: FeatureImages.cafeteria,
+            label: '${strings.getText(key: 'cafeteria')} (13)',
+            onTap: _tap(ListType.cafe),
+          ),
+        ],
+      ),
+    );
+  }
+}

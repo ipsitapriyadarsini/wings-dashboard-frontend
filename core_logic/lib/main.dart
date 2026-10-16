@@ -5,6 +5,7 @@ import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
 import 'features/utils/platform_specific_import/platform_url_strategy.dart';
+import 'url_constants/url_constants.dart';
 import 'utility/hb_router.dart';
 import 'utility/injection.dart';
 
@@ -14,7 +15,12 @@ Future<void> entry() async {
   WidgetsFlutterBinding.ensureInitialized();
   configureUrl();
   await setupSharedPreferenceInjection(setEmptyPrefix: true);
+  await setupLibraryInjection();
   await setupLocalInjection();
+  await setupNetworkInjection(
+    baseUrl: ApiConfig.baseUrl,
+    headers: ApiConfig.headers,
+  );
   runApp(const CoreLogicApp());
 }
 

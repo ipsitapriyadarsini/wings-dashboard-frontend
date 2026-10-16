@@ -26,6 +26,10 @@ class FeatureImages {
   static final String leaderboard = _getLocation('leaderboard.svg');
   static final String leaderboardActive = _getLocation('leaderboard-active.svg');
 
+  static final String location = _getLocation('location.svg');
+  static final String company = _getLocation('company.svg');
+  static final String cafeteria = _getLocation('cafeteria.svg');
+
   static String _getLocation(String name) {
     return imagesDirLocation + name;
   }

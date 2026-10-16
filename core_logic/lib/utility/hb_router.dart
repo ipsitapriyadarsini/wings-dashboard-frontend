@@ -7,8 +7,13 @@ import 'package:go_router/go_router.dart';
 import '../base_widget/base_layout_web.dart';
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/checklist/screens/checklist_screen.dart';
+import '../features/filters/model/filter_date_range.dart';
 import '../features/dashboard/screens/dashboard_screen.dart';
 import '../features/documents/screens/documents_screen.dart';
+import '../features/filters/screen/filter_home_screen/filters.dart';
+import '../features/filters/screen/filter_home_screen/model/enums.dart';
+import '../features/filters/screen/filter_home_screen/model/models.dart';
+import '../features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../features/leaderboard/screens/leaderboard_screen.dart';
 import '../features/rating/screens/rating_screen.dart';
 import '../features/scorecards/screens/scorecards_screen.dart';
@@ -25,7 +30,8 @@ enum AppRoutes implements RouteBase {
   checklist,
   rating,
   documents,
-  leaderboard;
+  leaderboard,
+  filter;
 
   @override
   String get name => toString();
@@ -47,6 +53,8 @@ enum AppRoutes implements RouteBase {
         return '/documents';
       case AppRoutes.leaderboard:
         return '/leaderboard';
+      case AppRoutes.filter:
+        return '/filter';
     }
   }
 
@@ -66,6 +74,8 @@ enum AppRoutes implements RouteBase {
         return 'Documents';
       case AppRoutes.leaderboard:
         return 'Leaderboard';
+      case AppRoutes.filter:
+        return 'Filters';
     }
   }
 
@@ -150,7 +160,46 @@ class HBRouter {
             ),
           ],
         ),
+        //For mobile screens
+        GoRoute(
+          name: AppRoutes.filter.name,
+          path: AppRoutes.filter.fullPath,
+          builder: (context, state) {
+            final filterData = state.extra as Map<String, dynamic>;
+            return Filter(
+              filterData: filterData['filtersList'] as List<FilterData>,
+              mappingRequiredListType:
+                  filterData['mappingRequiredTypes'] as Set<ListType>?,
+              originalSelectedFilter:
+                  filterData['selectedFilter'] as SelectedFilter,
+              initialFilterType: filterData['initialFilterType'] as ListType?,
+              onFilterApplyClick: (updated, mapping) {
+                Navigator.pop(context, [updated, mapping]);
+              },
+              onFilterResetClick: () {
+                Navigator.pop(context, null);
+              },
+              screen: filterData['screenName'] as Screen,
+              dateRange: filterData['dateRange'] as FilterDateRange,
+              bulkOrderSelected:
+                  filterData['bulkOrderSelected'] as bool? ?? false,
+            );
+          },
+          redirect: (context, state) {
+            if (state.extra == null) {
+              return AppRoutes.dashboard.fullPath;
+            }
+            return null;
+          },
+        ),
       ],
     );
+  }
+
+  void goBack(BuildContext context) {
+    final router = GoRouter.of(context);
+    if (router.canPop()) {
+      router.pop();
+    }
   }
 }
