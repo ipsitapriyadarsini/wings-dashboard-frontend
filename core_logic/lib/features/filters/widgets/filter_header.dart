@@ -1,4 +1,5 @@
 import 'package:core_flutter/core/localization/string_manager.dart';
+import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
@@ -10,14 +11,20 @@ import 'filter_header_chip.dart';
 /// Filter chips shown above a filterable screen. Tapping a chip opens the shared filter
 /// screen at that chip's tab via [onOpenFilter]; the date chip opens it with no
 /// preselected tab. Counts are placeholders until the filter API is wired.
+///
+/// On the web the chips wrap onto as many lines as they need. With
+/// [scrollable], as on a phone, they stay in one row that scrolls sideways and
+/// get purple labels.
 class FilterHeader extends StatelessWidget {
   final String dateLabel;
   final void Function(ListType? initialType)? onOpenFilter;
+  final bool scrollable;
 
   const FilterHeader({
     super.key,
     required this.dateLabel,
     this.onOpenFilter,
+    this.scrollable = false,
   });
 
   VoidCallback? _tap(ListType? type) =>
@@ -26,6 +33,52 @@ class FilterHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
+    final labelColor = scrollable ? HBColors.purplePrimary : HBColors.blackHigh;
+
+    final chips = [
+      FilterHeaderChip(
+        iconPath: FeatureImages.attendanceActive,
+        label: dateLabel,
+        onTap: _tap(null),
+        labelColor: labelColor,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.location,
+        label: '${strings.getText(key: 'city')} (9)',
+        onTap: _tap(ListType.city),
+        labelColor: labelColor,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.company,
+        label: '${strings.getText(key: 'company')} (7)',
+        onTap: _tap(ListType.company),
+        labelColor: labelColor,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.cafeteria,
+        label: '${strings.getText(key: 'cafeteria')} (13)',
+        onTap: _tap(ListType.cafe),
+        labelColor: labelColor,
+      ),
+    ];
+
+    if (scrollable) {
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: EdgeInsets.symmetric(
+          horizontal: Dimens.dimen_16,
+          vertical: Dimens.dimen_12,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < chips.length; i++) ...[
+              if (i > 0) SizedBox(width: Dimens.dimen_8),
+              chips[i],
+            ],
+          ],
+        ),
+      );
+    }
 
     return Padding(
       padding: EdgeInsets.only(
@@ -37,28 +90,7 @@ class FilterHeader extends StatelessWidget {
       child: Wrap(
         spacing: Dimens.dimen_8,
         runSpacing: Dimens.dimen_8,
-        children: [
-          FilterHeaderChip(
-            iconPath: FeatureImages.attendanceActive,
-            label: dateLabel,
-            onTap: _tap(null),
-          ),
-          FilterHeaderChip(
-            iconPath: FeatureImages.location,
-            label: '${strings.getText(key: 'city')} (9)',
-            onTap: _tap(ListType.city),
-          ),
-          FilterHeaderChip(
-            iconPath: FeatureImages.company,
-            label: '${strings.getText(key: 'company')} (7)',
-            onTap: _tap(ListType.company),
-          ),
-          FilterHeaderChip(
-            iconPath: FeatureImages.cafeteria,
-            label: '${strings.getText(key: 'cafeteria')} (13)',
-            onTap: _tap(ListType.cafe),
-          ),
-        ],
+        children: chips,
       ),
     );
   }

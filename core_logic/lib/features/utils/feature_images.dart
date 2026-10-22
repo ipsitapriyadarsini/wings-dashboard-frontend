@@ -1,6 +1,5 @@
 class FeatureImages {
-  static const String imagesDirLocation =
-      'packages/core_logic/lib/res/images/';
+  static const String imagesDirLocation = 'packages/core_logic/lib/res/images/';
 
   static final String wingsLogo = _getLocation('wings_logo.svg');
   static final String userIcon = _getLocation('user-icon.svg');
@@ -24,11 +23,16 @@ class FeatureImages {
   static final String documentsActive = _getLocation('documents-active.svg');
 
   static final String leaderboard = _getLocation('leaderboard.svg');
-  static final String leaderboardActive = _getLocation('leaderboard-active.svg');
+  static final String leaderboardActive =
+      _getLocation('leaderboard-active.svg');
 
   static final String location = _getLocation('location.svg');
   static final String company = _getLocation('company.svg');
   static final String cafeteria = _getLocation('cafeteria.svg');
+
+  static final String bar = _getLocation('bar.svg');
+  static final String disclaimer = _getLocation('disclaimer.svg');
+  static final String info = _getLocation('info.svg');
 
   static String _getLocation(String name) {
     return imagesDirLocation + name;

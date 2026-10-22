@@ -4,7 +4,7 @@ import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../base_widget/base_layout_web.dart';
+import '../base_widget/app_shell.dart';
 import '../features/attendance/screens/attendance_screen.dart';
 import '../features/checklist/screens/checklist_screen.dart';
 import '../features/filters/model/filter_date_range.dart';
@@ -111,7 +111,7 @@ class HBRouter {
       ),
       routes: [
         ShellRoute(
-          builder: (context, state, child) => BaseLayoutWeb(
+          builder: (context, state, child) => AppShell(
             location: state.uri.path,
             child: child,
           ),

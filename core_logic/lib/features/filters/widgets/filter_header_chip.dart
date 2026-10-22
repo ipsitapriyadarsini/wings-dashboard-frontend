@@ -10,12 +10,14 @@ class FilterHeaderChip extends StatelessWidget {
   final String iconPath;
   final String label;
   final VoidCallback? onTap;
+  final Color labelColor;
 
   const FilterHeaderChip({
     super.key,
     required this.iconPath,
     required this.label,
     this.onTap,
+    this.labelColor = HBColors.blackHigh,
   });
 
   @override
@@ -44,7 +46,7 @@ class FilterHeaderChip extends StatelessWidget {
             HBTextView(
               data: label,
               style: TextStyles.getSubHeadingS2Style(),
-              textColor: HBColors.blackHigh,
+              textColor: labelColor,
             ),
             SizedBox(width: Dimens.dimen_4),
             HBImages.getLocalSVGImage(

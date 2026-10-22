@@ -14,8 +14,8 @@ import '../features/utils/feature_images.dart';
 import '../utility/hb_router.dart';
 import 'wings_menu.dart';
 
-/// Phone layout: a white header with a menu button, the app name and a
-/// notifications bell, and the navigation menu in a drawer.
+/// Phone layout: a white header with a menu button and the app name, and the
+/// navigation menu in a drawer.
 class BaseLayoutMobile extends StatelessWidget {
   const BaseLayoutMobile({
     super.key,
@@ -60,47 +60,10 @@ class BaseLayoutMobile extends StatelessWidget {
         style: TextStyles.getHeadingH2Style(),
         textColor: HBColors.blackHigh,
       ),
-      actions: [
-        Padding(
-          padding: EdgeInsets.only(right: Dimens.dimen_16),
-          child: const _NotificationBell(),
-        ),
-      ],
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
         child: const Separator(separatorType: SeparatorType.single),
       ),
-    );
-  }
-}
-
-/// A bell with an orange dot marking unread notifications.
-class _NotificationBell extends StatelessWidget {
-  const _NotificationBell();
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Icon(
-          Icons.notifications,
-          size: Dimens.dimen_28,
-          color: HBColors.purplePrimary,
-        ),
-        Positioned(
-          top: 0,
-          right: 0,
-          child: Container(
-            width: Dimens.dimen_8,
-            height: Dimens.dimen_8,
-            decoration: const BoxDecoration(
-              color: HBColors.orangePrimary,
-              shape: BoxShape.circle,
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

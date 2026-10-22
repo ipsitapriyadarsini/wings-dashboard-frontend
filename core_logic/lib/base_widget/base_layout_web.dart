@@ -1,4 +1,3 @@
-import 'package:core_flutter/core/ds_widgets/gesture_detector/hb_gesture_detector.dart';
 import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
@@ -9,6 +8,7 @@ import 'package:go_router/go_router.dart';
 
 import '../features/utils/feature_images.dart';
 import '../utility/hb_router.dart';
+import 'wings_menu.dart';
 
 class BaseLayoutWeb extends StatelessWidget {
   const BaseLayoutWeb({
@@ -134,57 +134,14 @@ class _LeftMenu extends StatelessWidget {
     BuildContext context,
     AppRoutes selectedRoute,
   ) {
-    final items = <_MenuEntry>[
-      _MenuEntry(
-        route: AppRoutes.dashboard,
-        label: AppRoutes.dashboard.title,
-        iconSelected: FeatureImages.dashboardActive,
-        iconUnselected: FeatureImages.dashboard,
-      ),
-      _MenuEntry(
-        route: AppRoutes.scorecards,
-        label: AppRoutes.scorecards.title,
-        iconSelected: FeatureImages.scorecardActive,
-        iconUnselected: FeatureImages.scorecard,
-      ),
-      _MenuEntry(
-        route: AppRoutes.attendance,
-        label: AppRoutes.attendance.title,
-        iconSelected: FeatureImages.attendanceActive,
-        iconUnselected: FeatureImages.attendance,
-      ),
-      _MenuEntry(
-        route: AppRoutes.checklist,
-        label: AppRoutes.checklist.title,
-        iconSelected: FeatureImages.checklistActive,
-        iconUnselected: FeatureImages.checklist,
-      ),
-      _MenuEntry(
-        route: AppRoutes.rating,
-        label: AppRoutes.rating.title,
-        iconSelected: FeatureImages.ratingActive,
-        iconUnselected: FeatureImages.rating,
-      ),
-      _MenuEntry(
-        route: AppRoutes.documents,
-        label: AppRoutes.documents.title,
-        iconSelected: FeatureImages.documentsActive,
-        iconUnselected: FeatureImages.documents,
-      ),
-      _MenuEntry(
-        route: AppRoutes.leaderboard,
-        label: AppRoutes.leaderboard.title,
-        iconSelected: FeatureImages.leaderboardActive,
-        iconUnselected: FeatureImages.leaderboard,
-      ),
-    ];
+    final items = menuEntries;
 
     final widgets = <Widget>[];
     for (var i = 0; i < items.length; i++) {
       final e = items[i];
       final isSelected = e.route == selectedRoute;
       widgets.add(
-        _WingsMenuItem(
+        WingsMenuItem(
           label: e.label,
           iconPath: isSelected ? e.iconSelected : e.iconUnselected,
           isSelected: isSelected,
@@ -196,67 +153,5 @@ class _LeftMenu extends StatelessWidget {
       }
     }
     return widgets;
-  }
-}
-
-class _MenuEntry {
-  final AppRoutes route;
-  final String label;
-  final String iconSelected;
-  final String iconUnselected;
-
-  const _MenuEntry({
-    required this.route,
-    required this.label,
-    required this.iconSelected,
-    required this.iconUnselected,
-  });
-}
-
-class _WingsMenuItem extends StatelessWidget {
-  final String label;
-  final String iconPath;
-  final bool isSelected;
-  final VoidCallback onTap;
-
-  const _WingsMenuItem({
-    required this.label,
-    required this.iconPath,
-    required this.isSelected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return HbGestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.symmetric(horizontal: Dimens.dimen_16),
-        padding: EdgeInsets.all(Dimens.dimen_12),
-        decoration: BoxDecoration(
-          color: isSelected ? HBColors.yellowPrimary : Colors.transparent,
-          borderRadius: BorderRadius.circular(Dimens.dimen_8),
-        ),
-        child: Row(
-          children: [
-            HBImages.getLocalSVGImage(
-              iconPath,
-              context,
-              width: Dimens.dimen_24,
-              height: Dimens.dimen_24,
-            ),
-            SizedBox(width: Dimens.dimen_8),
-            Expanded(
-              child: HBTextView(
-                data: label,
-                style: TextStyles.getHeadingH4Style(),
-                textColor:
-                    isSelected ? HBColors.blackHigh : HBColors.whitePrimary,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

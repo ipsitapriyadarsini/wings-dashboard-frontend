@@ -1,6 +1,6 @@
 extension CheckDynamic on Object? {
   String getString({String defaultValue = ""}) {
-    if (this == null || this is! String || this=="") {
+    if (this == null || this is! String || this == "") {
       return defaultValue;
     }
     return toString();
@@ -28,5 +28,4 @@ extension CheckDynamic on Object? {
     }
     return this as bool;
   }
-
 }
