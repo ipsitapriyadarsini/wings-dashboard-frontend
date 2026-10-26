@@ -27,8 +27,8 @@ class DocumentEntry extends Equatable implements TableEntry {
   factory DocumentEntry.fromJson(Map<String, dynamic> json) {
     return DocumentEntry(
       name: json['name'],
-      startDate: _formatEpoch(json['valid_from']),
-      endDate: _formatEpoch(json['valid_till']),
+      startDate: _formatDate(json['valid_from']),
+      endDate: _formatDate(json['valid_till']),
       vendorName: json['vendor_name'],
       cafeteriaName: json['location_name'],
       companyIds: json['company_ids'],
@@ -37,10 +37,20 @@ class DocumentEntry extends Equatable implements TableEntry {
     );
   }
 
-  static String _formatEpoch(int? epoch) {
-    if (epoch == null) return '--';
+  static String _formatDate(dynamic value) {
+    if (value == null) return '--';
+
+    final epoch = value is num ? value.toInt() : int.tryParse('$value');
+    if (epoch != null) {
+      return DateTimeUtil.getDateWithSuffix(
+        DateTime.fromMillisecondsSinceEpoch(epoch * 1000),
+      );
+    }
+
+    final date = DateTime.tryParse(value.toString());
+    if (date == null) return value.toString();
     return DateTimeUtil.getDateWithSuffix(
-      DateTime.fromMillisecondsSinceEpoch(epoch * 1000),
+      date,
     );
   }
 
