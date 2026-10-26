@@ -70,22 +70,24 @@ class ScorecardSummarySection extends StatelessWidget {
             textColor: HBColors.blackHigh,
           ),
         ),
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
-          child: HBTextView(
-            data: '•',
-            style: TextStyles.getSubHeadingS3Style(),
-            textColor: HBColors.blackLow,
+        if (summary.lastUpdatedOn != null)
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
+            child: HBTextView(
+              data: '•',
+              style: TextStyles.getSubHeadingS3Style(),
+              textColor: HBColors.blackLow,
+            ),
           ),
-        ),
-        Flexible(
-          child: HBTextView(
-            data: '${strings.getText(key: 'last_updated_on')} '
-                '${ScoreDateFormat.dayMonthYear(summary.lastUpdatedOn)}',
-            style: TextStyles.getSubHeadingS1Style(),
-            textColor: HBColors.blackLow,
+        if (summary.lastUpdatedOn != null)
+          Flexible(
+            child: HBTextView(
+              data: '${strings.getText(key: 'last_updated_on')} '
+                  '${ScoreDateFormat.dayMonthYear(summary.lastUpdatedOn!)}',
+              style: TextStyles.getSubHeadingS1Style(),
+              textColor: HBColors.blackLow,
+            ),
           ),
-        ),
       ],
     );
   }

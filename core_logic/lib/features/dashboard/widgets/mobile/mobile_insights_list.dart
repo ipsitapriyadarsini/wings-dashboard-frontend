@@ -12,10 +12,6 @@ import '../../model/insight_item.dart';
 import '../insight_filter_chip.dart';
 import '../insight_tag.dart';
 
-/// Phone version of "Insights & Actionable": a title, a horizontally
-/// scrolling row of filter chips, and a card per insight. The list is
-/// stateless; whoever owns it loads more items as the user nears the end and
-/// shows [isLoadingMore] while they arrive.
 class MobileInsightsList extends StatelessWidget {
   /// The insights loaded so far.
   final List<InsightItem> items;
@@ -29,6 +25,9 @@ class MobileInsightsList extends StatelessWidget {
   final ValueChanged<InsightType?> onSelectType;
   final bool isLoadingMore;
 
+  /// Whether the last request failed; shown instead of the empty message.
+  final bool loadFailed;
+
   const MobileInsightsList({
     super.key,
     required this.items,
@@ -37,6 +36,7 @@ class MobileInsightsList extends StatelessWidget {
     required this.selectedType,
     required this.onSelectType,
     required this.isLoadingMore,
+    this.loadFailed = false,
   });
 
   @override
@@ -50,7 +50,9 @@ class MobileInsightsList extends StatelessWidget {
         _buildChips(),
         SizedBox(height: Dimens.dimen_12),
         if (items.isEmpty && !isLoadingMore)
-          _buildEmpty()
+          _buildEmpty(
+            loadFailed ? 'something_went_wrong' : 'no_results',
+          )
         else
           for (final item in items) ...[
             _InsightCard(item: item),
@@ -108,12 +110,12 @@ class MobileInsightsList extends StatelessWidget {
     );
   }
 
-  Widget _buildEmpty() {
+  Widget _buildEmpty(String messageKey) {
     return Padding(
       padding: EdgeInsets.all(Dimens.dimen_24),
       child: Center(
         child: HBTextView(
-          data: inject<StringManager>().getText(key: 'no_results'),
+          data: inject<StringManager>().getText(key: messageKey),
           style: TextStyles.getBodyB3Style(),
           textColor: HBColors.blackLow,
         ),

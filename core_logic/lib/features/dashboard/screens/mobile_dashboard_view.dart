@@ -7,17 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
-import '../../utils/feature_images.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../filters/widgets/filter_header.dart';
+import '../api/insights_api.dart';
 import '../model/insight_item.dart';
+import '../model/insights_page.dart';
 import '../model/operations_summary.dart';
 import '../model/scorecard_summary.dart';
-import '../widgets/data_note.dart';
-import '../widgets/mobile/compact_metric_panel.dart';
 import '../widgets/mobile/mobile_insights_list.dart';
 import '../widgets/mobile/ranked_cafeterias_tabs_card.dart';
-import '../widgets/mobile/rating_strip.dart';
+import '../widgets/operations_summary_section.dart';
 import '../widgets/score_trend_card.dart';
 
 /// The dashboard on a phone: one scrolling column of cards. The insights list
@@ -26,8 +25,8 @@ class MobileDashboardView extends StatefulWidget {
   final ScorecardSummary scorecardSummary;
   final OperationsSummary operationsSummary;
 
-  /// Every insight there is; the view pages through it as the user scrolls.
-  final List<InsightItem> allInsights;
+  /// API key of the applied date range; the insights are loaded for it.
+  final String dateFilter;
 
   /// The label of the applied date range, shown on the date chip.
   final String dateLabel;
@@ -39,7 +38,7 @@ class MobileDashboardView extends StatefulWidget {
     super.key,
     required this.scorecardSummary,
     required this.operationsSummary,
-    required this.allInsights,
+    required this.dateFilter,
     required this.dateLabel,
     required this.onOpenFilter,
   });
@@ -66,6 +65,11 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
   int _nextPage = 0;
   bool _hasMore = true;
   bool _isLoadingMore = false;
+  bool _loadFailed = false;
+
+  /// Insights per gap type and in total, from the latest response.
+  Map<InsightType, int> _countsByType = const {};
+  int _totalCount = 0;
 
   /// Bumped whenever the filter changes, so a response for the old filter that
   /// arrives late is dropped instead of mixed into the new list.
@@ -98,10 +102,21 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
     final page = await _fetchInsights(_selectedType, _nextPage);
     if (!mounted || generation != _generation) return;
 
+    if (page == null) {
+      setState(() {
+        _loadFailed = true;
+        _hasMore = false;
+        _isLoadingMore = false;
+      });
+      return;
+    }
+
     setState(() {
-      _insights.addAll(page);
+      _insights.addAll(page.items);
+      _countsByType = page.countsByType;
+      _totalCount = page.allCount;
       _nextPage++;
-      _hasMore = page.length == _pageSize;
+      _hasMore = _insights.length < page.total && page.items.isNotEmpty;
       _isLoadingMore = false;
     });
 
@@ -116,14 +131,14 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
     });
   }
 
-  /// Placeholder for the insights API: filters and slices the in-memory list
-  /// after a short delay, as a server would.
-  Future<List<InsightItem>> _fetchInsights(InsightType? type, int page) async {
-    await Future<void>.delayed(const Duration(milliseconds: 600));
-    final matching = type == null
-        ? widget.allInsights
-        : widget.allInsights.where((item) => item.type == type).toList();
-    return matching.skip(page * _pageSize).take(_pageSize).toList();
+  /// [page] is 0-based; the API's pages start at 1.
+  Future<InsightsPage?> _fetchInsights(InsightType? type, int page) {
+    return InsightsApi.fetch(
+      dateFilter: widget.dateFilter,
+      gap: type,
+      page: page + 1,
+      limit: _pageSize,
+    );
   }
 
   void _selectType(InsightType? type) {
@@ -136,6 +151,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
       _nextPage = 0;
       _hasMore = true;
       _isLoadingMore = false;
+      _loadFailed = false;
     });
     _loadNextPage();
   }
@@ -175,40 +191,13 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
             onViewAll: () => context.go(AppRoutes.scorecards.fullPath),
           ),
           gap,
-          RatingStrip(rating: operations.averageRating),
-          gap,
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: CompactMetricPanel(
-                  iconPath: FeatureImages.attendanceActive,
-                  title: strings.getText(key: 'cafe_attendance'),
-                  metrics: operations.attendance,
-                ),
-              ),
-              SizedBox(width: Dimens.dimen_12),
-              Expanded(
-                child: CompactMetricPanel(
-                  iconPath: FeatureImages.checklistActive,
-                  title: strings.getText(key: 'checklist_title'),
-                  metrics: operations.checklist,
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: Dimens.dimen_12),
-          const DataNote(),
+          OperationsSummarySection(summary: operations, compact: true),
           gap,
           MobileInsightsList(
             items: _insights,
-            countsByType: {
-              for (final type in InsightType.values)
-                type: widget.allInsights
-                    .where((item) => item.type == type)
-                    .length,
-            },
-            totalCount: widget.allInsights.length,
+            countsByType: _countsByType,
+            totalCount: _totalCount,
+            loadFailed: _loadFailed,
             selectedType: _selectedType,
             onSelectType: _selectType,
             isLoadingMore: _isLoadingMore,

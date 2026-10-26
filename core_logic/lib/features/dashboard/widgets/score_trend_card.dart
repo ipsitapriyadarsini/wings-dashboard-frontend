@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 
 import '../model/score_trend.dart';
 import '../utils/score_date_format.dart';
+import '../utils/score_format.dart';
 
 /// Purple card showing a score out of [ScoreTrend.maxScore] with a line chart
 /// of its monthly trend. Every point is labelled with its value.
@@ -104,6 +105,13 @@ class ScoreTrendCard extends StatelessWidget {
     );
   }
 
+  String _nextUpdateText(StringManager strings) {
+    final next = trend.nextUpdateOn;
+    if (next == null) return '';
+    return '${strings.getText(key: 'next_update_on')} '
+        '${ScoreDateFormat.dayMonthYear(next)}';
+  }
+
   Widget _buildHeader() {
     final strings = inject<StringManager>();
 
@@ -117,9 +125,7 @@ class ScoreTrendCard extends StatelessWidget {
               _buildTitle(),
               SizedBox(height: Dimens.dimen_2),
               HBTextView(
-                data: subtitle ??
-                    '${strings.getText(key: 'next_update_on')} '
-                        '${ScoreDateFormat.dayMonthYear(trend.nextUpdateOn)}',
+                data: subtitle ?? _nextUpdateText(strings),
                 // Smaller on a phone, where the score takes up part of the row.
                 style: fillWidth
                     ? TextStyles.getBodyB6Style()
@@ -133,7 +139,7 @@ class ScoreTrendCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             HBTextView(
-              data: '${trend.currentScore}',
+              data: ScoreFormat.score(trend.currentScore),
               style: TextStyles.getDisplayD2BoldStyle(),
               textColor: HBColors.yellowPrimary,
             ),
@@ -152,7 +158,9 @@ class ScoreTrendCard extends StatelessWidget {
     final line = LineChartBarData(
       spots: [
         for (var i = 0; i < trend.points.length; i++)
-          FlSpot(i.toDouble(), trend.points[i].score.toDouble()),
+          trend.points[i].score == null
+              ? FlSpot.nullSpot
+              : FlSpot(i.toDouble(), trend.points[i].score!),
       ],
       color: HBColors.orangePrimary,
       barWidth: 2,
@@ -187,7 +195,8 @@ class ScoreTrendCard extends StatelessWidget {
         // Value labels are tooltips pinned open on every point.
         showingTooltipIndicators: [
           for (final spot in line.spots)
-            ShowingTooltipIndicators([LineBarSpot(line, 0, spot)]),
+            if (!spot.isNull())
+              ShowingTooltipIndicators([LineBarSpot(line, 0, spot)]),
         ],
         lineTouchData: LineTouchData(
           enabled: false,
@@ -206,7 +215,7 @@ class ScoreTrendCard extends StatelessWidget {
             getTooltipItems: (spots) => [
               for (final spot in spots)
                 LineTooltipItem(
-                  '${spot.y.toInt()}',
+                  ScoreFormat.score(spot.y),
                   TextStyles.getBodyB2Style()
                       .copyWith(color: HBColors.whitePrimary),
                 ),
@@ -236,7 +245,7 @@ class ScoreTrendCard extends StatelessWidget {
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: HBTextView(
-                  data: ScoreDateFormat.monthYear(point.month),
+                  data: point.label,
                   style: TextStyles.getBodyB6Style(),
                   textColor: HBColors.whitePrimary,
                 ),

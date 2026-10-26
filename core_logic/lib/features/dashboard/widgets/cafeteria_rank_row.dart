@@ -5,6 +5,7 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:flutter/material.dart';
 
 import '../model/cafeteria_rank.dart';
+import '../utils/score_format.dart';
 
 /// One cafeteria in a ranking: a [dotColor] dot, its name and city, and its
 /// score in a purple badge.
@@ -61,7 +62,7 @@ class CafeteriaRankRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(Dimens.dimen_4),
           ),
           child: HBTextView(
-            data: '${rank.score}',
+            data: ScoreFormat.score(rank.score),
             style: TextStyles.getBodyB1Style(),
             textColor: HBColors.whitePrimary,
           ),

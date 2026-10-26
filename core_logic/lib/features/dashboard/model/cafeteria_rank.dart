@@ -1,7 +1,7 @@
 class CafeteriaRank {
   final String name;
   final String city;
-  final int score;
+  final double score;
 
   const CafeteriaRank({
     required this.name,

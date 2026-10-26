@@ -24,4 +24,8 @@ class URLConstants {
 
   static const String wingsDashboardFilters =
       'api/v3/wings/wings_dashboard_filters';
+
+  static const String wingsCafeScore = 'api/v3/wings/cafe_score';
+
+  static const String wingsInsights = 'api/v3/wings/insights';
 }

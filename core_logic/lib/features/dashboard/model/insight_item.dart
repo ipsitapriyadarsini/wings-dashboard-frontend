@@ -1,14 +1,24 @@
 /// The kind of gap an insight points at. Also the filter chips' categories.
 enum InsightType {
-  checklistFillGap('checklist_fill_gap'),
-  checklistQualityGap('checklist_quality_gap'),
-  attendanceGap('attendance_gap'),
-  punctualityGap('punctuality_gap');
+  checklistFillGap('checklist_fill_gap', 'checklist_fill'),
+  checklistQualityGap('checklist_quality_gap', 'checklist_quality'),
+  attendanceGap('attendance_gap', 'attendance'),
+  punctualityGap('punctuality_gap', 'punctuality');
 
   /// Key of the label in the strings file.
   final String labelKey;
 
-  const InsightType(this.labelKey);
+  /// The gap's name in the insights API (`gap` request field, `counts` keys).
+  final String apiKey;
+
+  const InsightType(this.labelKey, this.apiKey);
+
+  static InsightType? fromApiKey(String? key) {
+    for (final type in values) {
+      if (type.apiKey == key) return type;
+    }
+    return null;
+  }
 }
 
 class InsightItem {
