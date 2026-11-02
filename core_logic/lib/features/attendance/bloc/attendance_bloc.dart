@@ -1,67 +1,97 @@
 import 'dart:convert';
-
-// import 'package:core_flutter/core/network/failure/failure.dart';
-import 'package:core_logic/features/attendance/bloc/attendance_event.dart';
-import 'package:core_logic/features/attendance/bloc/attendance_state.dart';
-import 'package:core_logic/features/attendance/model/attendance_summary_model.dart';
-import 'package:core_logic/features/attendance/model/attendance_summary_request_params.dart';
-import 'package:core_logic/features/attendance/repository/attendance_repository.dart';
+import 'package:core_logic/features/attendance/model/attendance_breakdown_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../model/attendance_summary_model.dart';
+import '../repository/attendance_repository.dart';
+import 'attendance_event.dart';
+import 'attendance_state.dart';
 
 class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
   final AttendanceSummaryRepository repository;
 
-  AttendanceBloc({
-    required this.repository,
-  }) : super(AttendanceInitial()) {
-    on<FetchAttendanceSummary>(_onFetchAttendanceSummary);
+  AttendanceBloc({required this.repository})
+      : super(const AttendanceState()) {
+    on<FetchAttendanceSummary>(_onFetchSummary);
+    on<FetchAttendanceBreakdown>(_onFetchRanking);
   }
 
-  Future<void> _onFetchAttendanceSummary(
+  Map<String, dynamic> _parseResponse(dynamic rawData) {
+    final decoded = rawData is String ? jsonDecode(rawData) : rawData;
+    return Map<String, dynamic>.from(decoded as Map);
+  }
+
+  Future<void> _onFetchSummary(
     FetchAttendanceSummary event,
     Emitter<AttendanceState> emit,
   ) async {
-    emit(AttendanceLoading());
+    emit(state.copyWith(
+      summaryLoading: true,
+      clearSummaryFailure: true,
+    ));
 
-    final result = await repository.getAttendanceSummary(
-      const AttendanceSummaryRequestParams(
-        dateFilter: 'last_month',
-      ),
-    );
+    final result = await repository.getAttendanceSummary(event.params);
 
     result.fold(
       (failure) {
-        debugPrint('Attendance Summary API failed: $failure');
-        emit(AttendanceFailure(failure));
+        emit(state.copyWith(
+          summaryLoading: false,
+          summaryFailure: failure,
+        ));
       },
       (response) {
         try {
-          final rawData = response.response.data;
-
-          final json = rawData is String
-              ? jsonDecode(rawData) as Map<String, dynamic>
-              : Map<String, dynamic>.from(rawData as Map);
-
-          final summary = AttendanceSummaryModel.fromJson(json);
-
-          debugPrint(
-            'Attendance Summary: '
-            'total=${summary.totalRosters}, '
-            'present=${summary.presentRosters}, '
-            'attendance=${summary.smAttendancePct}, '
-            'punctuality=${summary.punctualityPct}, '
-            'noShow=${summary.noShowPct}',
+          final summary = AttendanceSummaryModel.fromJson(
+            _parseResponse(response.response.data),
           );
 
-          emit(AttendanceSuccess(summary));
+          emit(state.copyWith(
+            summary: summary,
+            summaryLoading: false,
+            clearSummaryFailure: true,
+          ));
         } catch (e, stackTrace) {
-          debugPrint('Failed to parse Attendance Summary: $e');
+          debugPrint('Failed to parse attendance summary: $e');
           debugPrintStack(stackTrace: stackTrace);
+          emit(state.copyWith(summaryLoading: false));
+        }
+      },
+    );
+  }
 
-          // Your existing Failure class may require a specific constructor.
-          // If so, replace this with your project's standard parsing-failure handling.
-          rethrow;
+  Future<void> _onFetchRanking(
+    FetchAttendanceBreakdown event,
+    Emitter<AttendanceState> emit,
+  ) async {
+    emit(state.copyWith(
+      rankingLoading: true,
+      clearRankingFailure: true,
+    ));
+
+    final result = await repository.getAttendanceRanking(event.params);
+
+    result.fold(
+      (failure) {
+        emit(state.copyWith(
+          rankingLoading: false,
+          rankingFailure: failure,
+        ));
+      },
+      (response) {
+        try {
+          final ranking = AttendanceBreakdownModel.fromJson(
+            _parseResponse(response.response.data),
+          );
+
+          emit(state.copyWith(
+            ranking: ranking,
+            rankingLoading: false,
+            clearRankingFailure: true,
+          ));
+        } catch (e, stackTrace) {
+          debugPrint('Failed to parse attendance ranking: $e');
+          debugPrintStack(stackTrace: stackTrace);
+          emit(state.copyWith(rankingLoading: false));
         }
       },
     );
