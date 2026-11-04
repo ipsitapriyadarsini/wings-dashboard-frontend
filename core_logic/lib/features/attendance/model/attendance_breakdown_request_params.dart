@@ -4,7 +4,11 @@ class AttendanceBreakdownRequestParams {
   final List<String> cityIds;
   final List<String> companyIds;
   final List<String> locationIds;
-
+  static const groupByOptions = [
+    'cafeteria',
+    'site_manager',
+    'area_manager',
+  ];
   final String groupBy;
   final String bucket;
   final String sortBy;
@@ -16,7 +20,7 @@ class AttendanceBreakdownRequestParams {
     this.cityIds = const [],
     this.companyIds = const [],
     this.locationIds = const [],
-    this.groupBy = 'site_manager',
+    required this.groupBy,
     this.bucket = 'top',
     this.sortBy = 'attendance',
     this.sortDir = 'asc',

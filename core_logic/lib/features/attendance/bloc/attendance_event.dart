@@ -15,6 +15,6 @@ class FetchAttendanceBreakdown extends AttendanceEvent {
   final AttendanceBreakdownRequestParams params;
 
   FetchAttendanceBreakdown({
-    this.params = const AttendanceBreakdownRequestParams(),
+    required this.params,
   });
 }

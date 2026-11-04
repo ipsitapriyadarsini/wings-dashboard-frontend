@@ -4,38 +4,37 @@ import '../model/attendance_summary_model.dart';
 
 class AttendanceState {
   final AttendanceSummaryModel? summary;
-  final AttendanceBreakdownModel? ranking;
+  final Map<String, AttendanceBreakdownModel> rankings;
+  final Set<String> rankingLoadingGroups;
+  final Map<String, Failure> rankingFailures;
   final bool summaryLoading;
-  final bool rankingLoading;
   final Failure? summaryFailure;
-  final Failure? rankingFailure;
 
   const AttendanceState({
     this.summary,
-    this.ranking,
+    this.rankings = const {},
+    this.rankingLoadingGroups = const {},
+    this.rankingFailures = const {},
     this.summaryLoading = false,
-    this.rankingLoading = false,
     this.summaryFailure,
-    this.rankingFailure,
   });
 
   AttendanceState copyWith({
     AttendanceSummaryModel? summary,
-    AttendanceBreakdownModel? ranking,
+    Map<String, AttendanceBreakdownModel>? rankings,
+    Set<String>? rankingLoadingGroups,
+    Map<String, Failure>? rankingFailures,
     bool? summaryLoading,
-    bool? rankingLoading,
     Failure? summaryFailure,
-    Failure? rankingFailure,
     bool clearSummaryFailure = false,
-    bool clearRankingFailure = false,
   }) {
     return AttendanceState(
       summary: summary ?? this.summary,
-      ranking: ranking ?? this.ranking,
+      rankings: rankings ?? this.rankings,
+      rankingLoadingGroups: rankingLoadingGroups ?? this.rankingLoadingGroups,
+      rankingFailures: rankingFailures ?? this.rankingFailures,
       summaryLoading: summaryLoading ?? this.summaryLoading,
-      rankingLoading: rankingLoading ?? this.rankingLoading,
       summaryFailure: clearSummaryFailure ? null : summaryFailure ?? this.summaryFailure,
-      rankingFailure: clearRankingFailure ? null : rankingFailure ?? this.rankingFailure,
     );
   }
 }

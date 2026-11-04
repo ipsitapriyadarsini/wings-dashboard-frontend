@@ -10,8 +10,7 @@ import 'attendance_state.dart';
 class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
   final AttendanceSummaryRepository repository;
 
-  AttendanceBloc({required this.repository})
-      : super(const AttendanceState()) {
+  AttendanceBloc({required this.repository}) : super(const AttendanceState()) {
     on<FetchAttendanceSummary>(_onFetchSummary);
     on<FetchAttendanceBreakdown>(_onFetchRanking);
   }
@@ -63,18 +62,24 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     FetchAttendanceBreakdown event,
     Emitter<AttendanceState> emit,
   ) async {
+    final groupBy = event.params.groupBy;
+    final loadingGroups = {...state.rankingLoadingGroups, groupBy};
+    final failures = {...state.rankingFailures}..remove(groupBy);
     emit(state.copyWith(
-      rankingLoading: true,
-      clearRankingFailure: true,
+      rankingLoadingGroups: loadingGroups,
+      rankingFailures: failures,
     ));
 
     final result = await repository.getAttendanceRanking(event.params);
 
     result.fold(
       (failure) {
+        final updatedLoadingGroups = {...state.rankingLoadingGroups}
+          ..remove(groupBy);
+        final updatedFailures = {...state.rankingFailures, groupBy: failure};
         emit(state.copyWith(
-          rankingLoading: false,
-          rankingFailure: failure,
+          rankingLoadingGroups: updatedLoadingGroups,
+          rankingFailures: updatedFailures,
         ));
       },
       (response) {
@@ -83,15 +88,21 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             _parseResponse(response.response.data),
           );
 
+          final updatedLoadingGroups = {...state.rankingLoadingGroups}
+            ..remove(groupBy);
+          final updatedRankings = {...state.rankings, groupBy: ranking};
           emit(state.copyWith(
-            ranking: ranking,
-            rankingLoading: false,
-            clearRankingFailure: true,
+            rankings: updatedRankings,
+            rankingLoadingGroups: updatedLoadingGroups,
           ));
         } catch (e, stackTrace) {
           debugPrint('Failed to parse attendance ranking: $e');
           debugPrintStack(stackTrace: stackTrace);
-          emit(state.copyWith(rankingLoading: false));
+          final updatedLoadingGroups = {...state.rankingLoadingGroups}
+            ..remove(groupBy);
+          emit(state.copyWith(
+            rankingLoadingGroups: updatedLoadingGroups,
+          ));
         }
       },
     );

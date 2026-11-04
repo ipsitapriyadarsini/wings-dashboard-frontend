@@ -57,5 +57,6 @@
   "wings_app_name": "Wings",
   "sm_score": "SM Score",
   "score_next_update_at": "The score will next be updated on %1",
-  "avg_cafe_rating": "Avg. Cafe Rating"
+  "avg_cafe_rating": "Avg. Cafe Rating",
+  "am_message":"Area Manager metrics are based on the combined attendance data from Site Managers linked to each Area Manager. This view is for easy access and does not reflect individual performance."
 }
