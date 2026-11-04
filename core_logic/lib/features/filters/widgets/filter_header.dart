@@ -1,4 +1,3 @@
-
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
@@ -73,15 +72,18 @@ class FilterHeader extends StatelessWidget {
     ];
 
     if (scrollable) {
-      return SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        child: Row(
-          children: [
-            for (var i = 0; i < chips.length; i++) ...[
-              if (i > 0) SizedBox(width: Dimens.dimen_8),
-              chips[i],
+      return Container(
+        color: HBColors.whitePrimary,
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (var i = 0; i < chips.length; i++) ...[
+                if (i > 0) SizedBox(width: Dimens.dimen_8),
+                chips[i],
+              ],
             ],
-          ],
+          ),
         ),
       );
     }

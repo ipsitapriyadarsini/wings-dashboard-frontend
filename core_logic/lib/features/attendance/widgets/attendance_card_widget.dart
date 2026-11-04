@@ -64,6 +64,10 @@ class AttendanceCardMobile extends StatelessWidget {
             ],
           ),
         ),
+        if (ranking.groupBy == 'area_manager') ...[
+          SizedBox(height: Dimens.dimen_8),
+          _buildMessage(context),
+        ],
       ],
     );
   }
@@ -293,6 +297,35 @@ class AttendanceCardMobile extends StatelessWidget {
           textColor: selected ? HBColors.purplePrimary : HBColors.blackLow,
         ),
       ),
+    );
+  }
+  Widget _buildMessage(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+                  color: HBColors.secondaryBackground,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+        padding: EdgeInsets.all(Dimens.dimen_8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            HBImages.getLocalSVGImage(
+              FeatureImages.info,
+              context,
+              width: Dimens.dimen_16,
+              height: Dimens.dimen_16,
+            ),
+            SizedBox(width: Dimens.dimen_4),
+            Expanded(
+              child: HBTextView(
+                data: inject<StringManager>().getText(key: 'am_message'),
+                style: TextStyles.getBodyB6Style(),
+                textColor: HBColors.blackLow,
+              ),
+            ),
+          ],
+        ),
+     
     );
   }
 }

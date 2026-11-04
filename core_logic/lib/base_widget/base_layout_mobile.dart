@@ -60,10 +60,10 @@ class BaseLayoutMobile extends StatelessWidget {
         style: TextStyles.getHeadingH2Style(),
         textColor: HBColors.blackHigh,
       ),
-      bottom: PreferredSize(
-        preferredSize: const Size.fromHeight(1),
-        child: const Separator(separatorType: SeparatorType.single),
-      ),
+      // bottom: PreferredSize(
+      //   preferredSize: const Size.fromHeight(1),
+      //   child: const Separator(separatorType: SeparatorType.single),
+      // ),
     );
   }
 }

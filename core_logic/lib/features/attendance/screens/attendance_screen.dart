@@ -45,7 +45,7 @@ class AttendanceScreen extends StatelessWidget {
 }
 
 class _AttendanceScreenContent extends StatefulWidget {
-  const _AttendanceScreenContent({super.key});
+  const _AttendanceScreenContent();
 
   @override
   State<_AttendanceScreenContent> createState() =>
@@ -72,38 +72,52 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
 
     return BlocBuilder<AttendanceBloc, AttendanceState>(
       builder: (context, state) {
-        return Container(
-          color:
-              isWeb ? HBColors.primaryBackground : HBColors.secondaryBackground,
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
-              vertical: isWeb ? Dimens.dimen_28 : Dimens.dimen_24,
+        return Column(
+          mainAxisAlignment: MainAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              color: HBColors.whitePrimary,
+              padding: EdgeInsets.fromLTRB(
+                isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
+                isWeb ? Dimens.dimen_28 : Dimens.dimen_8,
+                isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
+                isWeb ? Dimens.dimen_28 : Dimens.dimen_12,
+              ),
+              child: FilterHeader(
+                dateLabel: _filterDateLabel,
+                selectedFilter: _selectedFilter,
+                onOpenFilter: _openAttendanceFilter,
+                scrollable: true,
+              ),
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                FilterHeader(
-                  dateLabel: _filterDateLabel,
-                  selectedFilter: _selectedFilter,
-                  onOpenFilter: _openAttendanceFilter,
-                  scrollable: true,
+            if (isWeb)
+              Padding(
+                padding: EdgeInsets.only(
+                  left: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
+                  right: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
                 ),
-                if (isWeb) ...[
-                  SizedBox(height: Dimens.dimen_28),
-                  Divider(
-                    color: HBColors.grayHigh,
-                    thickness: Dimens.dimen_1,
-                    height: Dimens.dimen_1,
-                  ),
-                ],
-                Expanded(
-                  child: SingleChildScrollView(
+                child: Divider(
+                  color: HBColors.grayHigh,
+                  thickness: Dimens.dimen_1,
+                  height: Dimens.dimen_1,
+                ),
+              ),
+            Expanded(
+              child: SingleChildScrollView(
+                child: Container(
+                  color: isWeb
+                      ? HBColors.primaryBackground
+                      : HBColors.secondaryBackground,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
+                      vertical: isWeb ? Dimens.dimen_28 : Dimens.dimen_24,
+                    ),
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.start,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        SizedBox(height: Dimens.dimen_28),
                         if (state.summaryLoading && state.summary == null)
                           Padding(
                             padding: EdgeInsets.all(Dimens.dimen_24),
@@ -131,9 +145,9 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
                     ),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         );
       },
     );
