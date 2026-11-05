@@ -41,6 +41,9 @@ class PaginatedTableWidget<T extends TableEntry> extends StatefulWidget {
   final double headerHeight;
   final Color? tableBackgroundColor;
   final EdgeInsetsGeometry? mobileCardMargin;
+  final BoxDecoration Function(T entry, int rowIndex)?
+      mobileCardDecorationBuilder;
+  final bool shrinkWrapMobileList;
 
   const PaginatedTableWidget({
     super.key,
@@ -66,6 +69,8 @@ class PaginatedTableWidget<T extends TableEntry> extends StatefulWidget {
     this.headerHeight = 40,
     this.tableBackgroundColor,
     this.mobileCardMargin,
+    this.mobileCardDecorationBuilder,
+    this.shrinkWrapMobileList = false,
   });
 
   @override
@@ -107,6 +112,10 @@ class _PaginatedTableWidgetState<T extends TableEntry>
 
     if (!isWeb) {
       return ListView(
+        shrinkWrap: widget.shrinkWrapMobileList,
+        physics: widget.shrinkWrapMobileList
+            ? const NeverScrollableScrollPhysics()
+            : null,
         padding: EdgeInsets.only(bottom: Dimens.dimen_16),
         children: [
           if (widget.mobileListHeader != null) widget.mobileListHeader!,
@@ -155,6 +164,10 @@ class _PaginatedTableWidgetState<T extends TableEntry>
   Widget _mobileUi() {
     if (widget.isFilterApplied && widget.currentPageEntries.isEmpty) {
       return ListView(
+        shrinkWrap: widget.shrinkWrapMobileList,
+        physics: widget.shrinkWrapMobileList
+            ? const NeverScrollableScrollPhysics()
+            : null,
         padding: EdgeInsets.only(bottom: Dimens.dimen_16),
         children: [
           if (widget.mobileListHeader != null) widget.mobileListHeader!,
@@ -180,10 +193,16 @@ class _PaginatedTableWidgetState<T extends TableEntry>
     final hasHeader = widget.mobileListHeader != null;
     final headerCount = hasHeader ? 1 : 0;
     final dataCount = widget.allPageEntries.length;
-    final hasLoader = widget.showPaginationBar && widget.areMorePagesAvailable;
+    final hasLoader = widget.showPaginationBar &&
+        widget.areMorePagesAvailable &&
+        !widget.shrinkWrapMobileList;
     final totalCount = headerCount + dataCount + (hasLoader ? 1 : 0);
 
     return ListView.builder(
+      shrinkWrap: widget.shrinkWrapMobileList,
+      physics: widget.shrinkWrapMobileList
+          ? const NeverScrollableScrollPhysics()
+          : null,
       padding: EdgeInsets.only(bottom: Dimens.dimen_16),
       itemCount: totalCount,
       itemBuilder: (context, index) {
@@ -220,11 +239,12 @@ class _PaginatedTableWidgetState<T extends TableEntry>
         vertical: Dimens.dimen_12,
         horizontal: Dimens.dimen_12,
       ),
-      decoration: BoxDecoration(
-        color: HBColors.whitePrimary,
-        border: Border.all(color: HBColors.grayHigh, width: Dimens.dimen_1),
-        borderRadius: BorderRadius.all(Radius.circular(Dimens.dimen_8)),
-      ),
+      decoration: widget.mobileCardDecorationBuilder?.call(entry, rowIndex) ??
+          BoxDecoration(
+            color: HBColors.whitePrimary,
+            border: Border.all(color: HBColors.grayHigh, width: Dimens.dimen_1),
+            borderRadius: BorderRadius.all(Radius.circular(Dimens.dimen_8)),
+          ),
       child: HbGestureDetector(
         onTap: widget.onRowTap == null ? null : () => widget.onRowTap!(entry),
         child: Column(
@@ -246,8 +266,7 @@ class _PaginatedTableWidgetState<T extends TableEntry>
         : '';
 
     if (config.fieldType == CardFieldType.custom &&
-        (config.indexedCustomBuilder != null ||
-            config.customBuilder != null)) {
+        (config.indexedCustomBuilder != null || config.customBuilder != null)) {
       return config.indexedCustomBuilder != null
           ? config.indexedCustomBuilder!(context, entry, rowIndex)
           : config.customBuilder!(context, entry);

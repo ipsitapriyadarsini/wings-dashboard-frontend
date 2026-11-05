@@ -7,6 +7,8 @@ class DocumentEntry extends Equatable implements TableEntry {
   final String name;
   final String startDate;
   final String endDate;
+  final DateTime? expiryDate;
+  final String? uploadedBy;
   final String? vendorName;
   final String? cafeteriaName;
   final String? companyIds;
@@ -17,6 +19,8 @@ class DocumentEntry extends Equatable implements TableEntry {
     required this.name,
     required this.startDate,
     required this.endDate,
+    required this.expiryDate,
+    required this.uploadedBy,
     required this.vendorName,
     required this.cafeteriaName,
     required this.companyIds,
@@ -25,10 +29,15 @@ class DocumentEntry extends Equatable implements TableEntry {
   });
 
   factory DocumentEntry.fromJson(Map<String, dynamic> json) {
+    final uploadedDate = _parseDate(json['valid_from']);
+    final expiryDate = _parseDate(json['valid_till']);
     return DocumentEntry(
       name: json['name'],
-      startDate: _formatDate(json['valid_from']),
-      endDate: _formatDate(json['valid_till']),
+      startDate: _formatDate(uploadedDate),
+      endDate: _formatDate(expiryDate),
+      expiryDate: expiryDate,
+      uploadedBy: json['uploaded_by']?.toString() ??
+          json['uploaded_by_name']?.toString(),
       vendorName: json['vendor_name'],
       cafeteriaName: json['location_name'],
       companyIds: json['company_ids'],
@@ -37,21 +46,31 @@ class DocumentEntry extends Equatable implements TableEntry {
     );
   }
 
-  static String _formatDate(dynamic value) {
-    if (value == null) return '--';
+  static DateTime? _parseDate(dynamic value) {
+    if (value == null) return null;
 
     final epoch = value is num ? value.toInt() : int.tryParse('$value');
     if (epoch != null) {
-      return DateTimeUtil.getDateWithSuffix(
-        DateTime.fromMillisecondsSinceEpoch(epoch * 1000),
-      );
+      final milliseconds = epoch.abs() >= 10000000000 ? epoch : epoch * 1000;
+      return DateTime.fromMillisecondsSinceEpoch(milliseconds);
     }
 
     final date = DateTime.tryParse(value.toString());
-    if (date == null) return value.toString();
-    return DateTimeUtil.getDateWithSuffix(
-      date,
-    );
+    return date?.toLocal();
+  }
+
+  static String _formatDate(DateTime? date) {
+    if (date == null) return '--';
+    return DateTimeUtil.getDateWithSuffix(date);
+  }
+
+  int? get daysUntilExpiry {
+    final date = expiryDate;
+    if (date == null) return null;
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+    final expiryDay = DateTime(date.year, date.month, date.day);
+    return expiryDay.difference(todayDate).inDays;
   }
 
   @override
@@ -60,6 +79,7 @@ class DocumentEntry extends Equatable implements TableEntry {
       'name': name,
       'startDate': startDate,
       'endDate': endDate,
+      'uploadedBy': uploadedBy ?? '--',
       'downloadUrl': downloadUrl ?? '',
       'category': category,
       'vendorName': vendorName ?? '',
@@ -72,6 +92,8 @@ class DocumentEntry extends Equatable implements TableEntry {
         name,
         startDate,
         endDate,
+        expiryDate,
+        uploadedBy,
         vendorName,
         cafeteriaName,
         companyIds,

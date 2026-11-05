@@ -28,13 +28,19 @@ class ChangeDocumentsPageSize extends DocumentsEvent {
 
 class ApplyDocumentsFilter extends DocumentsEvent {
   final List<int> companyIds;
+  final List<int> cityIds;
   final List<int> vendorIds;
   final List<int> cafeteriaIds;
+  final String startDate;
+  final String endDate;
 
   ApplyDocumentsFilter({
     required this.companyIds,
+    required this.cityIds,
     required this.vendorIds,
     required this.cafeteriaIds,
+    required this.startDate,
+    required this.endDate,
   });
 }
 

@@ -23,13 +23,16 @@ import 'package:core_logic/features/documents/shared/model/table_column_config.d
 import 'package:core_logic/features/documents/shared/widget/paginated_table_widget.dart';
 import 'package:core_logic/features/documents/widget/document_ category_chip.dart';
 import 'package:core_logic/features/documents/widget/document_error_tile.dart';
-// import 'package:core_logic/features/filters/model/filter_date_range.dart';
-// import 'package:core_logic/features/filters/utils/filter_launcher.dart';
-// import 'package:core_logic/features/filters/screen/filter_home_screen/model/enums.dart'
-//     as filter_enums;
-// import 'package:core_logic/features/filters/screen/filter_home_screen/model/models.dart';
-// import 'package:core_logic/features/filters/screen/multi_selection_filter/model/list_data_types.dart';
-// import 'package:core_logic/features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import 'package:core_logic/features/filters/model/cafeteria_filters_response.dart';
+import 'package:core_logic/features/filters/model/filter_date_range.dart';
+import 'package:core_logic/features/filters/screen/filter_home_screen/model/enums.dart'
+    as filter_enums;
+import 'package:core_logic/features/filters/screen/filter_home_screen/model/models.dart';
+import 'package:core_logic/features/filters/screen/multi_selection_filter/model/list_data_types.dart';
+import 'package:core_logic/features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import 'package:core_logic/features/filters/utils/filter_launcher.dart';
+import 'package:core_logic/features/filters/utils/filter_presets.dart';
+import 'package:core_logic/features/filters/widgets/filter_header_chip.dart';
 import 'package:core_logic/features/utils/app_utils.dart';
 import 'package:core_logic/features/utils/feature_images.dart';
 
@@ -42,18 +45,20 @@ class DocumentsScreen extends StatefulWidget {
 
 class _DocumentsScreenState extends State<DocumentsScreen> {
   late final DocumentsBloc _bloc;
+  SelectedFilter _selectedFilter = SelectedFilter(
+    dateRangeSelected: [],
+    optionsSelected: {},
+    filterUpdatedByUser: false,
+    responseObject: null,
+  );
+  late final FilterDateRange _filterDateRange = _lastThreeMonths();
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _tabsScrollController = ScrollController();
+  final ScrollController _mobileScrollController = ScrollController();
   double _savedTabScrollOffset = 0;
   bool _isTabScrollRestoreScheduled = false;
-
-  // SelectedFilter _selectedFilter = SelectedFilter(
-  //   dateRangeSelected: [],
-  //   optionsSelected: {},
-  //   filterUpdatedByUser: false,
-  //   responseObject: null,
-  // );
-  // final FilterDateRange _dateRange = FilterDateRange.yesterday();
+  bool _isMobileNextPageRequestPending = false;
+  bool _isMobileNextPageCheckScheduled = false;
 
   @override
   void initState() {
@@ -63,6 +68,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         _savedTabScrollOffset = _tabsScrollController.offset;
       }
     });
+    _mobileScrollController.addListener(_loadNextMobilePageIfNeeded);
     _bloc = DocumentsBloc(repository: DocumentsRepository())
       ..add(LoadDocuments(fullScreen: true));
   }
@@ -71,6 +77,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   void dispose() {
     _searchController.dispose();
     _tabsScrollController.dispose();
+    _mobileScrollController.dispose();
     _bloc.close();
     super.dispose();
   }
@@ -82,6 +89,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       child: BlocBuilder<DocumentsBloc, DocumentsState>(
         builder: (context, state) {
           final isWeb = AppUtils.isWebView(context);
+          if (!isWeb) {
+            if (state.status != DocumentsStatus.tableLoading) {
+              _isMobileNextPageRequestPending = false;
+            }
+            _scheduleMobileNextPageCheck(state);
+          }
           if (state.status == DocumentsStatus.error &&
               state.currentPageEntries.isEmpty) {
             return isWeb ? _buildWebBody(state) : _buildMobileBody(state);
@@ -110,7 +123,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // _filtersRow(),
+            _documentsFilterRow(isWeb: true),
             SizedBox(height: Dimens.dimen_20),
             Divider(height: 1, color: HBColors.grayHigh),
             SizedBox(height: Dimens.dimen_20),
@@ -158,66 +171,125 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   Widget _buildMobileBody(DocumentsState state) {
-    return Column(
-      children: [
-        Container(
-          color: HBColors.whitePrimary,
-          child: Column(
-            children: [
-              // _mobileFilterChipsWithIcon(),
-              SizedBox(height: Dimens.dimen_12),
-              Padding(
-                padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_16),
-                child: _tabsAndSearch(state, isWeb: false),
-              ),
-              SizedBox(height: Dimens.dimen_12),
-              Divider(height: Dimens.dimen_1, color: HBColors.grayHigh),
-            ],
-          ),
-        ),
-        Expanded(
-          child: Container(
-            color: HBColors.secondaryBackground,
-            child: state.status == DocumentsStatus.error
-                ? Padding(
-                    padding: EdgeInsets.all(Dimens.dimen_16),
-                    child: DocumentsErrorTile(
-                      message: inject<StringManager>()
-                          .getText(key: 'unable_to_fetch_data'),
-                      onRetry: () => _bloc.add(RetryDocuments()),
-                      isWeb: false,
+    return Container(
+      color: HBColors.secondaryBackground,
+      child: Column(
+        children: [
+          _documentsFilterRow(isWeb: false),
+          Expanded(
+            child: SingleChildScrollView(
+              controller: _mobileScrollController,
+              padding: EdgeInsets.only(bottom: Dimens.dimen_16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      Dimens.dimen_28,
+                      Dimens.dimen_28,
+                      Dimens.dimen_28,
+                      Dimens.dimen_16,
                     ),
-                  )
-                : PaginatedTableWidget<DocumentEntry>(
-                    showShimmer: _showContentShimmer(state),
-                    currentPageEntries: state.currentPageEntries,
-                    allPageEntries: state.allPageEntries,
-                    currentPageNumber: state.params.page,
-                    currentPageSize: state.params.limit,
-                    pageContext: state.pageContext,
-                    isFilterApplied: state.isFilterApplied,
-                    onPageNumberChange: (page) =>
-                        _bloc.add(ChangeDocumentsPage(page)),
-                    onPageSizeChange: (size) =>
-                        _bloc.add(ChangeDocumentsPageSize(size)),
-                    columnConfigs: _tableColumns(),
-                    mobileConfigs: _mobileConfigs(),
-                    areMorePagesAvailable: state.pageContext.hasMorePage,
-                    addNewPage: () => _bloc.add(LoadNextDocumentsPageMobile()),
-                    onRowTap: null,
-                    mobileListHeader: Padding(
-                      padding: EdgeInsets.only(
-                        left: Dimens.dimen_16,
-                        right: Dimens.dimen_16,
-                        top: Dimens.dimen_32,
-                        bottom: Dimens.dimen_16,
+                    child: _cardHeader(isWeb: false),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: HBColors.whitePrimary,
+                        border: Border.all(color: HBColors.grayHigh, width: Dimens.dimen_1),
+                        borderRadius: BorderRadius.circular(Dimens.dimen_24),
                       ),
-                      child: _cardHeader(isWeb: false),
+                      child: state.status == DocumentsStatus.error
+                          ? Column(
+                              children: [
+                                _mobileTableHeader(state),
+                                Padding(
+                                  padding: EdgeInsets.all(Dimens.dimen_16),
+                                  child: DocumentsErrorTile(
+                                    message: inject<StringManager>()
+                                        .getText(key: 'unable_to_fetch_data'),
+                                    onRetry: () => _bloc.add(RetryDocuments()),
+                                    isWeb: false,
+                                  ),
+                                ),
+                              ],
+                            )
+                          : PaginatedTableWidget<DocumentEntry>(
+                              showShimmer: _showContentShimmer(state),
+                              allPageEntries: state.allPageEntries,
+                              currentPageEntries: state.currentPageEntries,
+                              currentPageNumber: state.params.page,
+                              currentPageSize: state.params.limit,
+                              pageContext: state.pageContext,
+                              isFilterApplied: state.isFilterApplied,
+                              onPageNumberChange: (page) =>
+                                  _bloc.add(ChangeDocumentsPage(page)),
+                              onPageSizeChange: (size) =>
+                                  _bloc.add(ChangeDocumentsPageSize(size)),
+                              columnConfigs: _tableColumns(),
+                              mobileConfigs: _mobileConfigs(),
+                              areMorePagesAvailable:
+                                  state.pageContext.hasMorePage,
+                              addNewPage: () =>
+                                  _bloc.add(LoadNextDocumentsPageMobile()),
+                              onRowTap: null,
+                              mobileListHeader: _mobileTableHeader(state),
+                              mobileCardMargin: EdgeInsets.zero,
+                              shrinkWrapMobileList: true,
+                              mobileCardDecorationBuilder: (entry, rowIndex) =>
+                                  BoxDecoration(
+                                color: rowIndex.isEven
+                                    ? HBColors.whitePrimary
+                                    : HBColors.secondaryBackground,
+                              ),
+                            ),
                     ),
                   ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
+    );
+  }
+
+  void _scheduleMobileNextPageCheck(DocumentsState state) {
+    if (_isMobileNextPageCheckScheduled ||
+        state.status != DocumentsStatus.success ||
+        !state.pageContext.hasMorePage) {
+      return;
+    }
+    _isMobileNextPageCheckScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _isMobileNextPageCheckScheduled = false;
+      _loadNextMobilePageIfNeeded();
+    });
+  }
+
+  void _loadNextMobilePageIfNeeded() {
+    if (!_mobileScrollController.hasClients ||
+        _isMobileNextPageRequestPending ||
+        _bloc.state.status != DocumentsStatus.success ||
+        !_bloc.state.pageContext.hasMorePage ||
+        _mobileScrollController.position.extentAfter > Dimens.dimen_200) {
+      return;
+    }
+    _isMobileNextPageRequestPending = true;
+    _bloc.add(LoadNextDocumentsPageMobile());
+  }
+
+  Widget _mobileTableHeader(DocumentsState state) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        Dimens.dimen_16,
+        Dimens.dimen_16,
+        Dimens.dimen_16,
+        Dimens.dimen_24,
+      ),
+      child: _tabsAndSearch(state, isWeb: false),
     );
   }
 
@@ -247,22 +319,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         textOverflow: TextOverflow.ellipsis,
                       ),
                     ),
-                    // SizedBox(width: Dimens.dimen_8),
-                    // Container(
-                    //   width: Dimens.dimen_4,
-                    //   height: Dimens.dimen_4,
-                    //   decoration: const BoxDecoration(
-                    //     shape: BoxShape.circle,
-                    //     color: HBColors.blackLow,
-                    //   ),
-                    // ),
-                    // SizedBox(width: Dimens.dimen_8),
-                    // if (isWeb)
-                    //   HBTextView(
-                    //     data: 'lorem',
-                    //     style: TextStyles.getSubHeadingS3Style(),
-                    //     textColor: HBColors.blackLow,
-                    //   ),
                   ],
                 )
               : Column(
@@ -303,143 +359,133 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     }
   }
 
-  // Widget _filtersRow() {
-  //   return SingleChildScrollView(
-  //     scrollDirection: Axis.horizontal,
-  //     child: Row(
-  //       children: [
-  //         _topFilterChip(
-  //           icon: Icons.calendar_month,
-  //           label: 'Last 3 Months',
-  //         ),
-  //         SizedBox(width: Dimens.dimen_8),
-  //         _topFilterChip(
-  //           icon: Icons.location_on,
-  //           label: 'City (9)',
-  //         ),
-  //         SizedBox(width: Dimens.dimen_8),
-  //         _topFilterChip(
-  //           icon: Icons.apartment,
-  //           label: 'Company (7)',
-  //           onTap: () => _openDocumentsFilter(ListType.company),
-  //         ),
-  //         SizedBox(width: Dimens.dimen_8),
-  //         _topFilterChip(
-  //           icon: Icons.store,
-  //           label: 'Cafeteria (13)',
-  //           onTap: () => _openDocumentsFilter(ListType.cafe),
-  //         ),
-  //         SizedBox(width: Dimens.dimen_8),
-  //         _topFilterChip(
-  //           icon: Icons.restaurant,
-  //           label: 'Vendor (9)',
-  //           onTap: () => _openDocumentsFilter(ListType.vendor),
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
+  FilterDateRange _lastThreeMonths() {
+    final now = DateTime.now();
+    return FilterDateRange.custom(
+      DateTime(now.year, now.month - 3, 1),
+      DateTime(now.year, now.month, now.day),
+    );
+  }
 
-  // Widget _topFilterChip({
-  //   required IconData icon,
-  //   required String label,
-  //   VoidCallback? onTap,
-  // }) {
-  //   return Material(
-  //     color: HBColors.purpleSecondary,
-  //     borderRadius: BorderRadius.circular(Dimens.dimen_24),
-  //     child: InkWell(
-  //       onTap: onTap,
-  //       borderRadius: BorderRadius.circular(Dimens.dimen_24),
-  //       child: Padding(
-  //         padding: EdgeInsets.symmetric(
-  //           horizontal: Dimens.dimen_10,
-  //           vertical: Dimens.dimen_6,
-  //         ),
-  //         child: Row(
-  //           mainAxisSize: MainAxisSize.min,
-  //           children: [
-  //             Icon(
-  //               icon,
-  //               size: Dimens.dimen_14,
-  //               color: HBColors.purplePrimary,
-  //             ),
-  //             SizedBox(width: Dimens.dimen_4),
-  //             HBTextView(
-  //               data: label,
-  //               style: TextStyles.getButtonTextSmallStyle(),
-  //               textColor: HBColors.purplePrimary,
-  //             ),
-  //             SizedBox(width: Dimens.dimen_2),
-  //             Icon(
-  //               Icons.keyboard_arrow_down,
-  //               size: Dimens.dimen_16,
-  //               color: HBColors.blackHigh,
-  //             ),
-  //           ],
-  //         ),
-  //       ),
-  //     ),
-  //   );
-  // }
+  Widget _documentsFilterRow({required bool isWeb}) {
+    final strings = inject<StringManager>();
+    final selectAllLabel = strings.getText(key: 'select_all');
+    final chips = [
+      FilterHeaderChip(
+        iconPath: FeatureImages.attendanceActive,
+        label: _dateFilterLabel(strings),
+        onTap: () => _openDocumentsFilter(),
+        labelColor: HBColors.purplePrimary,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.location,
+        label:
+            '${strings.getText(key: 'city')} (${_selectedFilter.selectedOptionsCount(ListType.city, selectAllLabel)})',
+        onTap: () => _openDocumentsFilter(ListType.city),
+        labelColor: HBColors.purplePrimary,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.company,
+        label:
+            '${strings.getText(key: 'company')} (${_selectedFilter.selectedOptionsCount(ListType.company, selectAllLabel)})',
+        onTap: () => _openDocumentsFilter(ListType.company),
+        labelColor: HBColors.purplePrimary,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.cafeteria,
+        label:
+            '${strings.getText(key: 'cafeteria')} (${_selectedFilter.selectedOptionsCount(ListType.cafe, selectAllLabel)})',
+        onTap: () => _openDocumentsFilter(ListType.cafe),
+        labelColor: HBColors.purplePrimary,
+      ),
+      FilterHeaderChip(
+        iconPath: FeatureImages.chipVendor,
+        label:
+            '${strings.getText(key: 'vendor')} (${_selectedFilter.selectedOptionsCount(ListType.vendor, selectAllLabel)})',
+        onTap: () => _openDocumentsFilter(ListType.vendor),
+        labelColor: HBColors.purplePrimary,
+      ),
+    ];
 
-  // Widget _mobileFilterChipsWithIcon() {
-  //   final strings = inject<StringManager>();
-  //   final chips = [
-  //     DashboardFilterChip(
-  //       iconPath: FeatureImages.chipCompany,
-  //       label:
-  //           _filterChipLabel(strings.getText(key: 'company'), ListType.company),
-  //       onTap: () => _openDocumentsFilter(ListType.company),
-  //     ),
-  //     DashboardFilterChip(
-  //       iconPath: FeatureImages.chipCafeteria,
-  //       label:
-  //           _filterChipLabel(strings.getText(key: 'cafeteria'), ListType.cafe),
-  //       onTap: () => _openDocumentsFilter(ListType.cafe),
-  //     ),
-  //     DashboardFilterChip(
-  //       iconPath: FeatureImages.chipVendor,
-  //       label:
-  //           _filterChipLabel(strings.getText(key: 'vendor'), ListType.vendor),
-  //       onTap: () => _openDocumentsFilter(ListType.vendor),
-  //     ),
-  //   ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(
+        horizontal: isWeb ? 0 : Dimens.dimen_16,
+        vertical: Dimens.dimen_12,
+      ),
+      child: Row(
+        children: [
+          for (var i = 0; i < chips.length; i++) ...[
+            if (i > 0) SizedBox(width: Dimens.dimen_8),
+            chips[i],
+          ],
+        ],
+      ),
+    );
+  }
 
-  //   return Padding(
-  //     padding: EdgeInsets.fromLTRB(
-  //       Dimens.dimen_16,
-  //       Dimens.dimen_12,
-  //       Dimens.dimen_16,
-  //       0,
-  //     ),
-  //     child: Row(
-  //       children: [
-  //         Expanded(
-  //           child: SingleChildScrollView(
-  //             scrollDirection: Axis.horizontal,
-  //             child: Row(
-  //               children: [
-  //                 for (int i = 0; i < chips.length; i++) ...[
-  //                   chips[i],
-  //                   if (i != chips.length - 1) SizedBox(width: Dimens.dimen_8),
-  //                 ],
-  //               ],
-  //             ),
-  //           ),
-  //         ),
-  //       ],
-  //     ),
-  //   );
-  // }
+  String _dateFilterLabel(StringManager strings) {
+    final response = _selectedFilter.responseObject;
+    if (response is CafeteriaFiltersResponse) {
+      final option = response.dateFilters
+          .optionForKey(_selectedFilter.selectedDateFilterKey);
+      if (option != null) return option.label;
+    }
+    return strings.getText(key: 'last_3_months');
+  }
 
-  // String _filterChipLabel(String baseLabel, ListType listType) {
-  //   final count = _selectedFilter.selectedOptionsCount(
-  //     listType,
-  //     inject<StringManager>().getText(key: 'select_all'),
-  //   );
-  //   return count == 0 ? '$baseLabel (All)' : '$baseLabel ($count)';
-  // }
+  Future<void> _openDocumentsFilter([ListType? initialType]) async {
+    final updated = await FilterLauncher.open(
+      context,
+      filters: [
+        FilterPresets.selectedFilters(),
+        FilterPresets.dateRange(),
+        FilterPresets.cities(),
+        FilterPresets.companies(),
+        FilterPresets.cafeterias(),
+        FilterPresets.vendors(),
+      ],
+      selectedFilter: _selectedFilter,
+      screen: filter_enums.Screen.documents,
+      dateRange: _filterDateRange,
+      initialType: initialType,
+    );
+    if (updated == null || !mounted) return;
+
+    setState(() => _selectedFilter = updated);
+    final response = updated.responseObject;
+    final dateOption = response is CafeteriaFiltersResponse
+        ? response.dateFilters.optionForKey(updated.selectedDateFilterKey)
+        : null;
+    _bloc.add(ApplyDocumentsFilter(
+      cityIds: _selectedIds(updated, ListType.city),
+      companyIds: _selectedIds(updated, ListType.company),
+      cafeteriaIds: _selectedIds(updated, ListType.cafe),
+      vendorIds: _selectedIds(updated, ListType.vendor),
+      startDate: dateOption?.startDate ?? '',
+      endDate: dateOption?.endDate ?? '',
+    ));
+  }
+
+  List<int> _selectedIds(SelectedFilter filter, ListType type) {
+    final ids = <int>{};
+    for (final option
+        in filter.optionsSelected[type]?.keys ?? const <Object>[]) {
+      String? id;
+      if (option is CityForFilter) {
+        id = option.id;
+      } else if (option is CompanyForFilter) {
+        id = option.id;
+      } else if (option is LocationForFilter) {
+        id = option.id;
+      } else if (option is VendorForFilter) {
+        id = option.vendorId;
+      }
+      final parsedId = id == null ? null : int.tryParse(id);
+      if (parsedId != null) ids.add(parsedId);
+    }
+    return ids.toList();
+  }
 
   Widget _tabsAndSearch(DocumentsState state, {required bool isWeb}) {
     final tabs = _buildCategoryTabs(state);
@@ -471,14 +517,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        search,
+        SizedBox(height: Dimens.dimen_12),
         SingleChildScrollView(
           key: const PageStorageKey<String>('documents_tabs_scroll_mobile'),
           controller: _tabsScrollController,
           scrollDirection: Axis.horizontal,
           child: tabs,
         ),
-        SizedBox(height: Dimens.dimen_12),
-        search,
       ],
     );
   }
@@ -571,7 +617,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         valueFlex: 2,
         columnType: ColumnType.custom,
         customCellBuilder: (context, entry) => HBTextView(
-          data: 'Ritik Roi',
+          data: entry.uploadedBy?.trim().isNotEmpty == true
+              ? entry.uploadedBy!
+              : '--',
           style: TextStyles.getSubHeadingS3Style(),
           textColor: HBColors.blackMedium,
           maxLines: 1,
@@ -601,8 +649,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         headerFlex: 2,
         valueFlex: 2,
         columnType: ColumnType.custom,
-        indexedCellBuilder: (context, entry, rowIndex) =>
-            _documentStatusCell(rowIndex),
+        customCellBuilder: (context, entry) =>
+            _documentStatusCell(entry, isWeb: true),
       ),
       TableColumnConfig<DocumentEntry>(
         keyName: 'downloadUrl',
@@ -624,36 +672,64 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     ];
   }
 
-  Widget _documentStatusCell(int rowIndex) {
-    const statuses = [
-      ('Expired', '12 days overdue', HBColors.redPrimary),
-      ('Valid', '', HBColors.purplePrimary),
-      ('Expired', '12 days overdue', HBColors.redPrimary),
-      ('Valid', '', HBColors.purplePrimary),
-      ('Expired', '12 days overdue', HBColors.redPrimary),
-      ('Valid', '', HBColors.purplePrimary),
-      ('Expiring', 'in 11 days', HBColors.yellowPrimary),
-      ('Expiring', 'in 11 days', HBColors.yellowPrimary),
+  Widget _documentStatusCell(DocumentEntry entry, {required bool isWeb}) {
+    final daysUntilExpiry = entry.daysUntilExpiry;
+    final String status;
+    final String detail;
+    final Color color;
+    if (daysUntilExpiry == null) {
+      status = '--';
+      detail = '';
+      color = HBColors.blackMedium;
+    } else if (daysUntilExpiry < 0) {
+      final daysOverdue = -daysUntilExpiry;
+      status = 'Expired';
+      detail = '$daysOverdue ${daysOverdue == 1 ? 'day' : 'days'} overdue';
+      color = HBColors.redPrimary;
+    } else if (daysUntilExpiry <= 30) {
+      status = 'Expiring';
+      detail = 'in $daysUntilExpiry ${daysUntilExpiry == 1 ? 'day' : 'days'}';
+      color = HBColors.yellowPrimary;
+    } else {
+      status = 'Valid';
+      detail = '';
+      color = HBColors.purplePrimary;
+    }
+
+    final statusWidgets = [
+      HBTextView(
+        data: status,
+        style: isWeb
+            ? TextStyles.getButtonTextSmallStyle()
+            : TextStyles.getBodyB5Style(),
+        textColor: color,
+      ),
+      if (detail.isNotEmpty)
+        HBTextView(
+          data: detail,
+          style:
+              isWeb ? TextStyles.getBodyB5Style() : TextStyles.getBodyB6Style(),
+          textColor: color,
+          maxLines: 1,
+          textOverflow: TextOverflow.ellipsis,
+        ),
     ];
-    final status = statuses[rowIndex % statuses.length];
+
+    if (!isWeb) {
+      return Row(
+        children: [
+          for (var index = 0; index < statusWidgets.length; index++) ...[
+            if (index > 0) SizedBox(width: Dimens.dimen_4),
+            statusWidgets[index],
+          ],
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        HBTextView(
-          data: status.$1,
-          style: TextStyles.getButtonTextSmallStyle(),
-          textColor: status.$3,
-        ),
-        if (status.$2.isNotEmpty)
-          HBTextView(
-            data: status.$2,
-            style: TextStyles.getBodyB5Style(),
-            textColor: status.$3,
-            maxLines: 1,
-            textOverflow: TextOverflow.ellipsis,
-          ),
-      ],
+      children: statusWidgets,
     );
   }
 
@@ -696,7 +772,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                 inject<StringManager>().getText(
                                   key: 'documents_column_uploaded_by',
                                 ),
-                                entry.endDate,
+                                entry.uploadedBy?.trim().isNotEmpty == true
+                                    ? entry.uploadedBy!
+                                    : '--',
                               ),
                               _mobileKeyValue(
                                 inject<StringManager>().getText(
@@ -715,7 +793,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                                 inject<StringManager>().getText(
                                   key: 'documents_column_status',
                                 ),
-                                entry.endDate,
+                                '',
+                                valueWidget: _documentStatusCell(
+                                  entry,
+                                  isWeb: false,
+                                ),
                               ),
                             ],
                           ),
@@ -725,7 +807,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                   ],
                 ),
               ),
-              SizedBox(width: Dimens.dimen_8),
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -751,7 +832,11 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     ];
   }
 
-  Widget _mobileKeyValue(String key, String value) {
+  Widget _mobileKeyValue(
+    String key,
+    String value, {
+    Widget? valueWidget,
+  }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -764,21 +849,20 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             textColor: HBColors.blackHigh,
           ),
         ),
-        SizedBox(width: Dimens.dimen_2),
         HBTextView(
           data: ':',
           style: TextStyles.getBodyB6Style(),
           textColor: HBColors.blackHigh,
         ),
-        SizedBox(width: Dimens.dimen_2),
         Expanded(
           flex: 2,
-          child: HBTextView(
-            textAlignment: TextAlign.start,
-            data: value,
-            style: TextStyles.getBodyB6Style(),
-            textColor: HBColors.blackMedium,
-          ),
+          child: valueWidget ??
+              HBTextView(
+                textAlignment: TextAlign.start,
+                data: value,
+                style: TextStyles.getBodyB6Style(),
+                textColor: HBColors.blackMedium,
+              ),
         ),
       ],
     );
@@ -821,6 +905,4 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           inject<StringManager>().getText(key: 'something_went_wrong'));
     }
   }
-
-  
 }

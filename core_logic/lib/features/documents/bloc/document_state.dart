@@ -34,8 +34,10 @@ class DocumentsState extends Equatable {
 
   bool get isFilterApplied =>
       params.companyIds.isNotEmpty ||
+      params.cityIds.isNotEmpty ||
       params.vendorIds.isNotEmpty ||
       params.cafeteriaIds.isNotEmpty ||
+      params.startDate.isNotEmpty ||
       searchQuery.trim().length > 2 ||
       category != DocumentCategory.all;
 

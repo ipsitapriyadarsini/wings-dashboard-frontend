@@ -10,7 +10,7 @@ class ApiConfig {
 
   // TODO: hard-coded RC/staging access token for development only.
   // Replace with the real auth flow (token issued at login) before production.
-  static const String accessToken = 'sWKiogIoacrGkMQMI2p2qJBeRCzgio';
+  static const String accessToken = '9rPkG6cOMnGP7L09MllgfRhqjozVaX';
 
   static Map<String, dynamic> get headers => {
         'Authorization': 'Bearer $accessToken',

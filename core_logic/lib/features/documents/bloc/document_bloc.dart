@@ -116,8 +116,11 @@ class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
     final updatedParams = state.params.copyWith(
       page: 1,
       companyIds: event.companyIds,
+      cityIds: event.cityIds,
       vendorIds: event.vendorIds,
       cafeteriaIds: event.cafeteriaIds,
+      startDate: event.startDate,
+      endDate: event.endDate,
     );
     emit(_loadingState(params: updatedParams, clearEntries: true));
     await _fetchAndEmit(emit, appendForMobile: false);
