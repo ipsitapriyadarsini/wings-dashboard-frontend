@@ -53,29 +53,25 @@ class _DocumentFiltersState extends State<DocumentFilters> {
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.location,
-        label:
-            '${strings.getText(key: 'city')} (${_selectedFilter.selectedOptionsCount(ListType.city, selectAllLabel)})',
+        label:'${strings.getText(key: 'city')} (${_selectedFilter.selectedOptionsCount(ListType.city, selectAllLabel)})',
         onTap: () => _openFilter(ListType.city),
         labelColor: HBColors.purplePrimary,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.company,
-        label:
-            '${strings.getText(key: 'company')} (${_selectedFilter.selectedOptionsCount(ListType.company, selectAllLabel)})',
+        label:'${strings.getText(key: 'company')} (${_selectedFilter.selectedOptionsCount(ListType.company, selectAllLabel)})',
         onTap: () => _openFilter(ListType.company),
         labelColor: HBColors.purplePrimary,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.cafeteria,
-        label:
-            '${strings.getText(key: 'cafeteria')} (${_selectedFilter.selectedOptionsCount(ListType.cafe, selectAllLabel)})',
+        label:'${strings.getText(key: 'cafeteria')} (${_selectedFilter.selectedOptionsCount(ListType.cafe, selectAllLabel)})',
         onTap: () => _openFilter(ListType.cafe),
         labelColor: HBColors.purplePrimary,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.chipVendor,
-        label:
-            '${strings.getText(key: 'vendor')} (${_selectedFilter.selectedOptionsCount(ListType.vendor, selectAllLabel)})',
+        label:'${strings.getText(key: 'vendor')} (${_selectedFilter.selectedOptionsCount(ListType.vendor, selectAllLabel)})',
         onTap: () => _openFilter(ListType.vendor),
         labelColor: HBColors.purplePrimary,
       ),

@@ -450,8 +450,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
   void _onDownloadTap(String? url) {
     if ((url ?? '').isEmpty) {
-      HbUtils.showToast(
-          inject<StringManager>().getText(key: 'documents_download_not_ready'));
+      HbUtils.showToast(inject<StringManager>().getText(key: 'documents_download_not_ready'));
       return;
     }
     _download(url);
@@ -460,14 +459,12 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<void> _download(String? url) async {
     final value = (url ?? '').trim();
     if (value.isEmpty) {
-      HbUtils.showToast(
-          inject<StringManager>().getText(key: 'something_went_wrong'));
+      HbUtils.showToast(inject<StringManager>().getText(key: 'something_went_wrong'));
       return;
     }
     final uri = Uri.tryParse(value);
     if (uri == null) {
-      HbUtils.showToast(
-          inject<StringManager>().getText(key: 'something_went_wrong'));
+      HbUtils.showToast(inject<StringManager>().getText(key: 'something_went_wrong'));
       return;
     }
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -476,8 +473,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       return;
     }
     if (mounted) {
-      HbUtils.showToast(
-          inject<StringManager>().getText(key: 'something_went_wrong'));
+      HbUtils.showToast(inject<StringManager>().getText(key: 'something_went_wrong'));
     }
   }
 }

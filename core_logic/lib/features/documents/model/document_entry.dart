@@ -29,7 +29,7 @@ class DocumentEntry extends Equatable implements TableEntry {
   });
 
   factory DocumentEntry.fromJson(Map<String, dynamic> json) {
-    final uploadedDate = _parseDate(json['valid_from']);
+    final uploadedDate = _parseDate(json['uploaded_on']);
     final expiryDate = _parseDate(json['valid_till']);
     return DocumentEntry(
       name: json['name'],
