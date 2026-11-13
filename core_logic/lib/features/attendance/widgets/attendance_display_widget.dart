@@ -1,5 +1,7 @@
 import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
+import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
+import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:core_logic/features/attendance/bloc/attendance_bloc.dart';
 import 'package:core_logic/features/attendance/bloc/attendance_event.dart';
 import 'package:core_logic/features/attendance/bloc/attendance_state.dart';
@@ -171,13 +173,14 @@ class AttendanceDisplayWidget extends StatelessWidget {
   }
 
   String _webGroupTitle(String groupBy) {
+    final StringManager _strings = inject<StringManager>();
     switch (groupBy) {
       case 'cafeteria':
-        return 'Cafeteria';
+        return _strings.getText(key: 'cafeterias');
       case 'site_manager':
-        return 'Site Manager';
+        return _strings.getText(key: 'site_managers');
       case 'area_manager':
-        return 'Area Manager';
+        return _strings.getText(key: 'area_managers');
       default:
         return groupBy
             .split('_')
