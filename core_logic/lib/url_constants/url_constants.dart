@@ -10,7 +10,7 @@ class ApiConfig {
 
   // TODO: hard-coded RC/staging access token for development only.
   // Replace with the real auth flow (token issued at login) before production.
-  static const String accessToken = 'sWKiogIoacrGkMQMI2p2qJBeRCzgio';
+  static const String accessToken = 'woU9jk36VSjc8Cf7Ks14rI8jFfNY9P';
 
   static Map<String, dynamic> get headers => {
         'Authorization': 'Bearer $accessToken',
@@ -28,4 +28,17 @@ class URLConstants {
   static const String wingsCafeScore = 'api/v3/wings/cafe_score';
 
   static const String wingsInsights = 'api/v3/wings/insights';
+
+  static const String wingsChecklistSummary = 'api/v3/wings/checklist_summary';
+
+  static const String wingsChecklistCompletion =
+      'api/v3/wings/checklist_completion';
+
+  static const String wingsChecklistBuckets = 'api/v3/wings/checklist_buckets';
+
+  static const String wingsChecklistBreakdown =
+      'api/v3/wings/checklist_breakdown';
+
+  static const String wingsChecklistWorstQuestions =
+      'api/v3/wings/checklist_worst_questions';
 }
