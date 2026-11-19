@@ -7,6 +7,7 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:core_logic/features/attendance/bloc/attendance_event.dart';
 import 'package:core_logic/features/attendance/bloc/attendance_state.dart';
+import 'package:core_logic/features/attendance/model/attendance_summary_model.dart';
 import 'package:core_logic/features/attendance/model/attendance_summary_request_params.dart';
 import 'package:core_logic/features/attendance/repository/attendance_repository.dart';
 import 'package:core_logic/features/attendance/shared/widgets/summary_cards.dart';
@@ -135,7 +136,10 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
                             ),
                           )
                         else ...[
-                          SummaryCardsWidget(),
+                          if (state.summary != null)
+                            SummaryCardsWidget(
+                              items: _summaryItems(state.summary!),
+                            ),
                           AttendanceDisplayWidget(
                             state: state,
                             selectedFilter: _selectedFilter,
@@ -155,6 +159,28 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
 
   String get _filterDateLabel {
     return FilterLauncher.dateRangeLabel(_selectedFilter);
+  }
+
+  List<SummaryCardItem> _summaryItems(AttendanceSummaryModel summary) {
+    return [
+      SummaryCardItem(
+        title: summary.labels['total_rosters']?.toString() ?? 'No. of Rosters',
+        value: summary.totalRosters.toString(),
+      ),
+      SummaryCardItem(
+        title:
+            summary.labels['sm_attendance_pct']?.toString() ?? 'SM Attendance',
+        value: '${summary.smAttendancePct.toStringAsFixed(2)}%',
+      ),
+      SummaryCardItem(
+        title: summary.labels['punctuality_pct']?.toString() ?? 'Punctuality',
+        value: '${summary.punctualityPct.toStringAsFixed(2)}%',
+      ),
+      SummaryCardItem(
+        title: summary.labels['no_show_pct']?.toString() ?? 'No Show',
+        value: '${summary.noShowPct.toStringAsFixed(2)}%',
+      ),
+    ];
   }
 
   Future<void> _openAttendanceFilter([

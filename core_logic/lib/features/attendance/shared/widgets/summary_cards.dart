@@ -3,67 +3,24 @@ import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
-import 'package:core_logic/features/attendance/bloc/attendance_bloc.dart';
-import 'package:core_logic/features/attendance/bloc/attendance_state.dart';
 import 'package:core_logic/features/utils/app_utils.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 class SummaryCardsWidget extends StatelessWidget {
-  const SummaryCardsWidget({super.key});
+  final List<SummaryCardItem> items;
+
+  const SummaryCardsWidget({
+    super.key,
+    required this.items,
+  });
 
   @override
   Widget build(BuildContext context) {
     final isWeb = AppUtils.isWebView(context);
-    return BlocBuilder<AttendanceBloc, AttendanceState>(
-      builder: (context, state) {
-        if (state.summaryLoading) {
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
-        }
-
-        if (state.summaryFailure != null) {
-          return const Center(
-            child: Text('Failed to load attendance summary'),
-          );
-        }
-
-        final summary = state.summary;
-
-        if (summary == null) {
-          return const SizedBox.shrink();
-        }
-
-        final items = [
-          _SummaryItem(
-            summary.labels['total_rosters']?.toString() ??
-                'No. of Rosters',
-            summary.totalRosters.toString(),
-          ),
-          _SummaryItem(
-            summary.labels['sm_attendance_pct']?.toString() ??
-                'SM Attendance',
-            '${summary.smAttendancePct.toStringAsFixed(2)}%',
-          ),
-          _SummaryItem(
-            summary.labels['punctuality_pct']?.toString() ??
-                'Punctuality',
-            '${summary.punctualityPct.toStringAsFixed(2)}%',
-          ),
-          _SummaryItem(
-            summary.labels['no_show_pct']?.toString() ??
-                'No Show',
-            '${summary.noShowPct.toStringAsFixed(2)}%',
-          ),
-        ];
-
-        return isWeb ? _buildBannerWeb(items) : _buildBannerMobile(items);
-      },
-    );
+    return isWeb ? _buildBannerWeb(items) : _buildBannerMobile(items);
   }
 
-  Widget _buildBannerWeb(List<_SummaryItem> items){
+  Widget _buildBannerWeb(List<SummaryCardItem> items) {
     return Container(
           width: double.infinity,
           height: Dimens.dimen_128,
@@ -126,7 +83,7 @@ class SummaryCardsWidget extends StatelessWidget {
     );
   }
 
-   Widget _buildBannerMobile(List<_SummaryItem> items){
+  Widget _buildBannerMobile(List<SummaryCardItem> items) {
     return Container(
       padding: EdgeInsets.all(Dimens.dimen_8),
       decoration: BoxDecoration(
@@ -160,7 +117,7 @@ class SummaryCardsWidget extends StatelessWidget {
   
    }
 
-  Widget _buildBannerItemMobile(String title, String value){
+  Widget _buildBannerItemMobile(String title, String value) {
     return Container(
       decoration: BoxDecoration(
         border: Border.all(
@@ -192,9 +149,12 @@ class SummaryCardsWidget extends StatelessWidget {
   }
 }
 
-class _SummaryItem {
+class SummaryCardItem {
   final String title;
   final String value;
 
-  const _SummaryItem(this.title, this.value);
+  const SummaryCardItem({
+    required this.title,
+    required this.value,
+  });
 }
