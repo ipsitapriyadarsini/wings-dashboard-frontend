@@ -77,12 +77,13 @@ class BaseLayoutWeb extends StatelessWidget {
                 children: [
                   Padding(
                     padding: EdgeInsets.only(
-                      left: Dimens.dimen_64,
-                      top: Dimens.dimen_28,
+                      left: Dimens.dimen_28,
+                      right: Dimens.dimen_28,
+                      top: Dimens.dimen_24,
                     ),
                     child: HBTextView(
                       data: selectedRoute.pageTitle,
-                      style: TextStyles.getDisplayD3Style(),
+                      style: TextStyles.getDisplayD4Style(),
                       textColor: HBColors.blackHigh,
                     ),
                   ),

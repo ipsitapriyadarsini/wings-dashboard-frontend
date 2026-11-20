@@ -80,10 +80,18 @@ class FilterHeader extends StatelessWidget {
       );
     }
 
-    return Wrap(
+    return Padding(
+      padding: EdgeInsets.only(
+        left: Dimens.dimen_28,
+        right: Dimens.dimen_28,
+        top: Dimens.dimen_16,
+        bottom: Dimens.dimen_16,
+      ),
+      child: Wrap(
         spacing: Dimens.dimen_8,
         runSpacing: Dimens.dimen_8,
         children: chips,
+      ),
     );
   }
 }

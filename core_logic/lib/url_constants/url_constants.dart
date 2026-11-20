@@ -28,7 +28,4 @@ class URLConstants {
   static const String wingsCafeScore = 'api/v3/wings/cafe_score';
 
   static const String wingsInsights = 'api/v3/wings/insights';
-
-  static const String attendanceSummary = 'api/v3/wings/attendance_summary';
-  static const String attendanceBreakdown = 'api/v3/wings/attendance_breakdown';
 }
