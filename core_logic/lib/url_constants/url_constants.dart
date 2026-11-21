@@ -41,6 +41,11 @@ class URLConstants {
 
   static const String wingsChecklistWorstQuestions =
       'api/v3/wings/checklist_worst_questions';
+  static const String wingsRatingSummary = 'api/v3/wings/rating_summary';
+  static const String wingsRatingDistribution =
+      'api/v3/wings/rating_distribution';
+  static const String wingsRatingRankings = 'api/v3/wings/rating_rankings';
+  static const String wingsRatingIssues = 'api/v3/wings/rating_issues';
   static const String attendanceSummary = 'api/v3/wings/attendance_summary';
   static const String attendanceBreakdown = 'api/v3/wings/attendance_breakdown';
 }

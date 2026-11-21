@@ -12,4 +12,5 @@ enum FilterType {
 enum Screen {
   dashboard,
   checklist,
+  rating,
 }

@@ -79,5 +79,15 @@
   "wings_app_name": "Wings",
   "sm_score": "SM Score",
   "score_next_update_at": "The score will next be updated on %1",
-  "avg_cafe_rating": "Avg. Cafe Rating"
+  "avg_cafe_rating": "Avg. Cafe Rating",
+  "feedback_breakdown": "Feedback Breakdown",
+  "feedback_breakdown_subtitle": "Distribution of feedback count by rating along with average rating.",
+  "avg_rating_trend": "Avg. Rating Trend",
+  "avg_rating_trend_subtitle": "Average rating trend across the selected date range.",
+  "cafe_vendor_breakdown": "Cafe-Vendor Breakdown",
+  "cafe_wise_avg_rating": "Cafe-Wise Avg. Rating",
+  "vendor_wise_avg_rating": "Vendor-Wise Avg. Rating",
+  "negative_rating_breakdown": "Negative Rating Breakdown",
+  "all": "All",
+  "no_negative_ratings": "No negative ratings in this period."
 }

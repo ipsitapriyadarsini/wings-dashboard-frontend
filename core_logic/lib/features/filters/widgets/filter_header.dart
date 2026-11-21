@@ -13,7 +13,6 @@ class FilterHeader extends StatelessWidget {
   final void Function(ListType? initialType)? onOpenFilter;
   final bool scrollable;
 
-  /// Adds a vendor chip after the cafeteria chip.
   final bool showVendor;
 
   const FilterHeader({
@@ -41,26 +40,30 @@ class FilterHeader extends StatelessWidget {
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.location,
-        label: '${strings.getText(key: 'city')} (9)',
+        label:
+            '${strings.getText(key: 'city')} (${strings.getText(key: 'all')})',
         onTap: _tap(ListType.city),
         labelColor: labelColor,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.company,
-        label: '${strings.getText(key: 'company')} (7)',
+        label:
+            '${strings.getText(key: 'company')} (${strings.getText(key: 'all')})',
         onTap: _tap(ListType.company),
         labelColor: labelColor,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.cafeteria,
-        label: '${strings.getText(key: 'cafeteria')} (13)',
+        label:
+            '${strings.getText(key: 'cafeteria')} (${strings.getText(key: 'all')})',
         onTap: _tap(ListType.cafe),
         labelColor: labelColor,
       ),
       if (showVendor)
         FilterHeaderChip(
           iconPath: FeatureImages.vendor,
-          label: '${strings.getText(key: 'vendor')} (9)',
+          label:
+              '${strings.getText(key: 'vendor')} (${strings.getText(key: 'all')})',
           onTap: _tap(ListType.vendor),
           labelColor: labelColor,
         ),
