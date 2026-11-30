@@ -87,7 +87,7 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
               ),
               child: FilterHeader(
                 dateLabel: _filterDateLabel,
-                selectedFilter: _selectedFilter,
+                // selectedFilter: _selectedFilter,
                 onOpenFilter: _openAttendanceFilter,
                 scrollable: true,
               ),
