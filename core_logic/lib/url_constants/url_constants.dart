@@ -18,6 +18,22 @@ class ApiConfig {
       };
 }
 
+/// Host and token of the scorecards API, which lives on a different host than
+/// [ApiConfig.baseUrl].
+class ScorecardApiConfig {
+  const ScorecardApiConfig._();
+
+  static const String baseUrl = 'https://rest.rc.stagehungerbox.com/';
+
+  // TODO: hard-coded RC/staging access token for development only.
+  static const String accessToken = '9rPkG6cOMnGP7L09MllgfRhqjozVaX';
+
+  static Map<String, dynamic> get headers => {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+      };
+}
+
 /// API endpoint paths (appended to [ApiConfig.baseUrl]). No leading slash.
 class URLConstants {
   const URLConstants._();
@@ -46,6 +62,10 @@ class URLConstants {
       'api/v3/wings/rating_distribution';
   static const String wingsRatingRankings = 'api/v3/wings/rating_rankings';
   static const String wingsRatingIssues = 'api/v3/wings/rating_issues';
+
+  /// Both are appended to [ScorecardApiConfig.baseUrl].
+  static const String wingsCafeScorecards = 'api/v3/wings/cafe_scorecards';
+  static const String wingsSmScorecards = 'api/v3/wings/sm_scorecards';
   static const String attendanceSummary = 'api/v3/wings/attendance_summary';
   static const String attendanceBreakdown = 'api/v3/wings/attendance_breakdown';
 }
