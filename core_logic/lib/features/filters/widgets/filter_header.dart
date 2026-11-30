@@ -8,23 +8,19 @@ import '../screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../utils/feature_images.dart';
 import 'filter_header_chip.dart';
 
-/// Filter chips shown above a filterable screen. Tapping a chip opens the shared filter
-/// screen at that chip's tab via [onOpenFilter]; the date chip opens it with no
-/// preselected tab. Counts are placeholders until the filter API is wired.
-///
-/// On the web the chips wrap onto as many lines as they need. With
-/// [scrollable], as on a phone, they stay in one row that scrolls sideways and
-/// get purple labels.
 class FilterHeader extends StatelessWidget {
   final String dateLabel;
   final void Function(ListType? initialType)? onOpenFilter;
   final bool scrollable;
+
+  final bool showVendor;
 
   const FilterHeader({
     super.key,
     required this.dateLabel,
     this.onOpenFilter,
     this.scrollable = false,
+    this.showVendor = false,
   });
 
   VoidCallback? _tap(ListType? type) =>
@@ -44,29 +40,39 @@ class FilterHeader extends StatelessWidget {
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.location,
-        label: '${strings.getText(key: 'city')} (9)',
+        label:
+            '${strings.getText(key: 'city')} (${strings.getText(key: 'all')})',
         onTap: _tap(ListType.city),
         labelColor: labelColor,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.company,
-        label: '${strings.getText(key: 'company')} (7)',
+        label:
+            '${strings.getText(key: 'company')} (${strings.getText(key: 'all')})',
         onTap: _tap(ListType.company),
         labelColor: labelColor,
       ),
       FilterHeaderChip(
         iconPath: FeatureImages.cafeteria,
-        label: '${strings.getText(key: 'cafeteria')} (13)',
+        label:
+            '${strings.getText(key: 'cafeteria')} (${strings.getText(key: 'all')})',
         onTap: _tap(ListType.cafe),
         labelColor: labelColor,
       ),
+      if (showVendor)
+        FilterHeaderChip(
+          iconPath: FeatureImages.vendor,
+          label:
+              '${strings.getText(key: 'vendor')} (${strings.getText(key: 'all')})',
+          onTap: _tap(ListType.vendor),
+          labelColor: labelColor,
+        ),
     ];
 
     if (scrollable) {
       return SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_16,
           vertical: Dimens.dimen_12,
         ),
         child: Row(
@@ -82,8 +88,6 @@ class FilterHeader extends StatelessWidget {
 
     return Padding(
       padding: EdgeInsets.only(
-        left: Dimens.dimen_28,
-        right: Dimens.dimen_28,
         top: Dimens.dimen_16,
         bottom: Dimens.dimen_16,
       ),

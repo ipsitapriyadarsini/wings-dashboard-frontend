@@ -155,6 +155,7 @@ class _InsightCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(Dimens.dimen_8),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
             child: Column(

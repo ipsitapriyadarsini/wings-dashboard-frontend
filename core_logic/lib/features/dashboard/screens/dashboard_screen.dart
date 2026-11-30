@@ -162,11 +162,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         SizedBox(height: Dimens.dimen_28),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.only(
-              left: Dimens.dimen_28,
-              right: Dimens.dimen_28,
-              bottom: Dimens.dimen_28,
-            ),
+            padding: EdgeInsets.only(bottom: Dimens.dimen_200),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

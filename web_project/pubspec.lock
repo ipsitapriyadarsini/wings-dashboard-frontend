@@ -946,22 +946,6 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
-  hyper_webview_flutter:
-    dependency: transitive
-    description:
-      name: hyper_webview_flutter
-      sha256: "97ef1edadbacc62ca742b5063d89699536086a9ef07397dae4b8a04335bf86d8"
-      url: "https://pub.dev"
-    source: hosted
-    version: "0.0.5"
-  hypersdkflutter:
-    dependency: transitive
-    description:
-      name: hypersdkflutter
-      sha256: "6572eabf3e8fd32638cd05e81ee708889ba5d8b9b1faf25fc141010c25e03308"
-      url: "https://pub.dev"
-    source: hosted
-    version: "4.0.53"
   image_picker:
     dependency: transitive
     description:
