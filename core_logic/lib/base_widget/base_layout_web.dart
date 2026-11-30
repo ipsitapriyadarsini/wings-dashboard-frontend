@@ -83,7 +83,7 @@ class BaseLayoutWeb extends StatelessWidget {
                   children: [
                     HBTextView(
                       data: selectedRoute.pageTitle,
-                      style: TextStyles.getDisplayD3Style(),
+                      style: TextStyles.getDisplayD4Style(),
                       textColor: HBColors.blackHigh,
                     ),
                     Expanded(
