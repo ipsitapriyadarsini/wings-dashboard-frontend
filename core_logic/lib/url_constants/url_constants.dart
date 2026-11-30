@@ -10,7 +10,7 @@ class ApiConfig {
 
   // TODO: hard-coded RC/staging access token for development only.
   // Replace with the real auth flow (token issued at login) before production.
-  static const String accessToken = 'sWKiogIoacrGkMQMI2p2qJBeRCzgio';
+  static const String accessToken = 'woU9jk36VSjc8Cf7Ks14rI8jFfNY9P';
 
   static Map<String, dynamic> get headers => {
         'Authorization': 'Bearer $accessToken',
@@ -31,4 +31,6 @@ class URLConstants {
 
   static const String attendanceSummary = 'api/v3/wings/attendance_summary';
   static const String attendanceBreakdown = 'api/v3/wings/attendance_breakdown';
+
+  static const String leaderboard = 'api/v3/wings/sm_leaderboard';
 }
