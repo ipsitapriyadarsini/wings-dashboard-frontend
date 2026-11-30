@@ -8,7 +8,9 @@ import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
 import '../../utils/feature_images.dart';
+import '../api/insights_api.dart';
 import '../model/insight_item.dart';
+import '../model/insights_page.dart';
 import 'insight_filter_chip.dart';
 import 'insight_tag.dart';
 import 'panel_frame.dart';
@@ -16,11 +18,12 @@ import 'table_pagination.dart';
 
 /// "Insights & Actionable": filter chips per gap type above a list of the
 /// cafeterias that need attention. Picking a chip filters the list, which is
-/// shown a page at a time.
+/// shown a page at a time. Each chip and page is fetched from the insights API.
 class InsightsSection extends StatefulWidget {
-  final List<InsightItem> items;
+  /// API key of the applied date range.
+  final String dateFilter;
 
-  const InsightsSection({super.key, required this.items});
+  const InsightsSection({super.key, required this.dateFilter});
 
   @override
   State<InsightsSection> createState() => _InsightsSectionState();
@@ -39,19 +42,59 @@ class _InsightsSectionState extends State<InsightsSection> {
   int _page = 1;
   int _pageSize = _pageSizeOptions.first;
 
-  /// Insights matching the selected gap type, across all pages.
-  List<InsightItem> get _filteredItems => _selectedType == null
-      ? widget.items
-      : widget.items.where((item) => item.type == _selectedType).toList();
+  List<InsightItem> _items = const [];
+  Map<InsightType, int> _countsByType = const {};
+  int _allCount = 0;
 
-  int _totalPages(int itemCount) =>
-      itemCount == 0 ? 1 : (itemCount / _pageSize).ceil();
+  /// Insights matching the selected gap type, across all pages.
+  int _total = 0;
+  bool _loading = true;
+  bool _failed = false;
+
+  /// Bumped per request, so a response that arrives late is dropped.
+  int _requestId = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final id = ++_requestId;
+    setState(() {
+      _loading = true;
+      _failed = false;
+    });
+    final InsightsPage? result = await InsightsApi.fetch(
+      dateFilter: widget.dateFilter,
+      gap: _selectedType,
+      page: _page,
+      limit: _pageSize,
+    );
+    if (!mounted || id != _requestId) return;
+
+    setState(() {
+      _loading = false;
+      if (result == null) {
+        _failed = true;
+        _items = const [];
+        return;
+      }
+      _items = result.items;
+      _countsByType = result.countsByType;
+      _allCount = result.allCount;
+      _total = result.total;
+    });
+  }
+
+  int _totalPages() => _total == 0 ? 1 : (_total / _pageSize).ceil();
 
   void _selectType(InsightType? type) {
-    setState(() {
-      _selectedType = type;
-      _page = 1;
-    });
+    if (type == _selectedType) return;
+    _selectedType = type;
+    _page = 1;
+    _load();
   }
 
   @override
@@ -122,14 +165,14 @@ class _InsightsSectionState extends State<InsightsSection> {
       children: [
         InsightFilterChip(
           label: '${strings.getText(key: 'filter_all')} '
-              '(${widget.items.length})',
+              '($_allCount)',
           selected: _selectedType == null,
           onTap: () => _selectType(null),
         ),
         for (final type in InsightType.values)
           InsightFilterChip(
             label: '${strings.getText(key: type.labelKey)} '
-                '(${widget.items.where((item) => item.type == type).length})',
+                '(${_countsByType[type] ?? 0})',
             selected: _selectedType == type,
             onTap: () => _selectType(type),
           ),
@@ -138,11 +181,9 @@ class _InsightsSectionState extends State<InsightsSection> {
   }
 
   Widget _buildList(bool isWide) {
-    final filtered = _filteredItems;
-    final totalPages = _totalPages(filtered.length);
+    final totalPages = _totalPages();
     final page = _page.clamp(1, totalPages);
-    final pageItems =
-        filtered.skip((page - 1) * _pageSize).take(_pageSize).toList();
+    final pageItems = _items;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -153,11 +194,24 @@ class _InsightsSectionState extends State<InsightsSection> {
               ? Padding(
                   padding: EdgeInsets.all(Dimens.dimen_24),
                   child: Center(
-                    child: HBTextView(
-                      data: inject<StringManager>().getText(key: 'no_results'),
-                      style: TextStyles.getBodyB3Style(),
-                      textColor: HBColors.blackLow,
-                    ),
+                    child: _loading
+                        ? SizedBox(
+                            width: Dimens.dimen_24,
+                            height: Dimens.dimen_24,
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: HBColors.purplePrimary,
+                            ),
+                          )
+                        : HBTextView(
+                            data: inject<StringManager>().getText(
+                              key: _failed
+                                  ? 'something_went_wrong'
+                                  : 'no_results',
+                            ),
+                            style: TextStyles.getBodyB3Style(),
+                            textColor: HBColors.blackLow,
+                          ),
                   ),
                 )
               : Column(
@@ -177,11 +231,15 @@ class _InsightsSectionState extends State<InsightsSection> {
           totalPages: totalPages,
           pageSize: _pageSize,
           pageSizeOptions: _pageSizeOptions,
-          onPageChanged: (value) => setState(() => _page = value),
-          onPageSizeChanged: (value) => setState(() {
+          onPageChanged: (value) {
+            _page = value;
+            _load();
+          },
+          onPageSizeChanged: (value) {
             _pageSize = value;
             _page = 1;
-          }),
+            _load();
+          },
         ),
       ],
     );

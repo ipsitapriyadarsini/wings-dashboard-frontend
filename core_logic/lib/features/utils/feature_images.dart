@@ -34,6 +34,9 @@ class FeatureImages {
   static final String location = _getLocation('location.svg');
   static final String company = _getLocation('company.svg');
   static final String cafeteria = _getLocation('cafeteria.svg');
+  static final String siteManager = _getLocation('sm.svg');
+  static final String areaManager = _getLocation('am.svg');
+  static final String vendor = _getLocation('vender.svg');
 
   static final String bar = _getLocation('bar.svg');
   static final String disclaimer = _getLocation('disclaimer.svg');

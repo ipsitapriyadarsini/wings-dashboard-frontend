@@ -1,14 +1,16 @@
 class ScorePoint {
-  final DateTime month;
-  final int score;
+  final String label;
 
-  const ScorePoint({required this.month, required this.score});
+  /// Null when no score was recorded for the period.
+  final double? score;
+
+  const ScorePoint({required this.label, this.score});
 }
 
 class ScoreTrend {
-  final int currentScore;
+  final double currentScore;
   final int maxScore;
-  final DateTime nextUpdateOn;
+  final DateTime? nextUpdateOn;
   final List<ScorePoint> points;
 
   const ScoreTrend({
