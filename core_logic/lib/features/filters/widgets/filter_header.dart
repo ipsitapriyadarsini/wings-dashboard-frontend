@@ -4,6 +4,7 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
+import '../screen/filter_home_screen/model/models.dart';
 import '../screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../utils/feature_images.dart';
 import 'filter_header_chip.dart';
@@ -30,6 +31,7 @@ class FilterHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
     final labelColor = scrollable ? HBColors.purplePrimary : HBColors.blackHigh;
+    final selectAllLabel = strings.getText(key: 'select_all');
 
     final chips = [
       FilterHeaderChip(
@@ -81,9 +83,10 @@ class FilterHeader extends StatelessWidget {
               if (i > 0) SizedBox(width: Dimens.dimen_8),
               chips[i],
             ],
-          ],
-        ),
-      );
+            ]
+          ),
+        );
+    
     }
 
     return Padding(
@@ -98,4 +101,5 @@ class FilterHeader extends StatelessWidget {
       ),
     );
   }
+
 }

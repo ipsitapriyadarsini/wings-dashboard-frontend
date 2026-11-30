@@ -144,6 +144,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         operationsSummary: _operationsSummary,
         dateFilter: _dateFilterKey,
         dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+        selectedFilter: _selectedFilter,
         onOpenFilter: _openDashboardFilter,
       );
     }
@@ -153,6 +154,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         FilterHeader(
           dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+          // selectedFilter: _selectedFilter,
           onOpenFilter: _openDashboardFilter,
         ),
         Padding(

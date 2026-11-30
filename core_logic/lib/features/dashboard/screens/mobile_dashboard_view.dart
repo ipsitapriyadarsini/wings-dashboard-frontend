@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/paginated_loader.dart';
 import '../api/insights_api.dart';
@@ -27,6 +28,7 @@ class MobileDashboardView extends StatefulWidget {
   final String dateFilter;
 
   final String dateLabel;
+  final SelectedFilter selectedFilter;
 
   final void Function(ListType? initialType) onOpenFilter;
 
@@ -36,6 +38,7 @@ class MobileDashboardView extends StatefulWidget {
     required this.operationsSummary,
     required this.dateFilter,
     required this.dateLabel,
+    required this.selectedFilter,
     required this.onOpenFilter,
   });
 
@@ -156,6 +159,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
         FilterHeader(
           scrollable: true,
           dateLabel: widget.dateLabel,
+          // selectedFilter: widget.selectedFilter,
           onOpenFilter: widget.onOpenFilter,
         ),
         const Separator(separatorType: SeparatorType.single),
