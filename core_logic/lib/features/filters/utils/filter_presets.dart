@@ -27,6 +27,8 @@ class FilterPresets {
 
   static FilterData cafeterias() => _checkboxList('cafeterias', ListType.cafe);
 
+  static FilterData vendors() => _checkboxList('vendors', ListType.vendor);
+
   /// Selected filters, date range, cities, companies and cafeterias.
   static List<FilterData> dateAndLocation() => [
         selectedFilters(),

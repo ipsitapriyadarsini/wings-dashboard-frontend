@@ -13,4 +13,5 @@ enum Screen {
   dashboard,
   checklist,
   rating,
+  documents,
 }
