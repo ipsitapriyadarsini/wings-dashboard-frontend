@@ -38,8 +38,6 @@ class FilterPresets {
         cafeterias(),
       ];
 
-  static FilterData vendors() => _checkboxList('vendors', ListType.vendor);
-
   /// [dateAndLocation] plus vendors.
   static List<FilterData> dateLocationAndVendor() => [
         ...dateAndLocation(),
