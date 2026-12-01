@@ -19,8 +19,13 @@ Future<void> entry() async {
   await setupLibraryInjection();
   await setupLocalInjection();
 
+  final session = readAdminSession();
+  // Read by the app shell for the user's name in the top bar.
+  if (!inject.isRegistered<AdminSession>()) {
+    inject.registerSingleton<AdminSession>(session);
+  }
   ApiConfig.init(
-    session: readAdminSession(),
+    session: session,
     hostBaseUrl: currentHostBaseUrl(),
   );
   if (ApiConfig.accessToken == null) {

@@ -6,7 +6,12 @@ import 'dart:convert';
 /// so it shares local storage with the admin app (the AngularJS app at `/` and
 /// hb-admin at `/va/`) and can read the keys those apps save at login.
 class AdminSession {
-  const AdminSession({this.accessToken, this.companyId, this.userRole});
+  const AdminSession({
+    this.accessToken,
+    this.companyId,
+    this.userRole,
+    this.userName,
+  });
 
   static const AdminSession empty = AdminSession();
 
@@ -22,13 +27,18 @@ class AdminSession {
   /// Sent as the `userrole` header.
   final String? userRole;
 
+  /// The logged-in user's name, shown in the top bar.
+  final String? userName;
+
   /// Builds the session from local storage. [read] returns the stored value
   /// for a key, or null.
   ///
   /// Like hb-admin's TokenInterceptor, `externalToken` wins over `sessionID`.
   factory AdminSession.fromStorage(String? Function(String key) read) {
     final activeCompany = _decode(read('${_keyPrefix}activeCompany'));
+    final currentUser = _decode(read('${_keyPrefix}currentUser'));
     return AdminSession(
+      userName: _text(currentUser is Map ? currentUser['name'] : null),
       accessToken: _text(_decode(read('${_keyPrefix}externalToken'))) ??
           _text(_decode(read('${_keyPrefix}sessionID'))),
       companyId:

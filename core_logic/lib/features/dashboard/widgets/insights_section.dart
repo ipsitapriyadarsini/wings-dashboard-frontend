@@ -15,13 +15,14 @@ import 'insight_filter_chip.dart';
 import 'insight_tag.dart';
 import 'panel_frame.dart';
 import 'table_pagination.dart';
+import 'titled_panel.dart';
 
 /// "Insights & Actionable": filter chips per gap type above a list of the
 /// cafeterias that need attention. Picking a chip filters the list, which is
 /// shown a page at a time. Each chip and page is fetched from the insights API.
 class InsightsSection extends StatefulWidget {
-  /// API key of the applied date range.
-  final String dateFilter;
+  /// API key of the top-bar date range; null until the user picks one.
+  final String? dateFilter;
 
   const InsightsSection({super.key, required this.dateFilter});
 
@@ -106,8 +107,8 @@ class _InsightsSectionState extends State<InsightsSection> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
-            _buildHeader(context, isWide),
-            SizedBox(height: Dimens.dimen_16),
+            _buildHeader(isWide),
+            SizedBox(height: Dimens.dimen_12),
             _buildList(isWide),
           ],
         );
@@ -115,25 +116,10 @@ class _InsightsSectionState extends State<InsightsSection> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, bool isWide) {
-    final title = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        HBImages.getLocalSVGImage(
-          FeatureImages.disclaimer,
-          context,
-          width: Dimens.dimen_28,
-          height: Dimens.dimen_28,
-        ),
-        SizedBox(width: Dimens.dimen_12),
-        Flexible(
-          child: HBTextView(
-            data: inject<StringManager>().getText(key: 'insights_actionable'),
-            style: TextStyles.getDisplayD4Style(),
-            textColor: HBColors.blackHigh,
-          ),
-        ),
-      ],
+  Widget _buildHeader(bool isWide) {
+    final title = SectionTitle(
+      iconPath: FeatureImages.disclaimer,
+      title: inject<StringManager>().getText(key: 'insights_actionable'),
     );
 
     if (!isWide) {
@@ -149,7 +135,7 @@ class _InsightsSectionState extends State<InsightsSection> {
     return Row(
       children: [
         title,
-        SizedBox(width: Dimens.dimen_24),
+        SizedBox(width: Dimens.dimen_12),
         Expanded(child: _buildChips(WrapAlignment.end)),
       ],
     );
@@ -225,7 +211,7 @@ class _InsightsSectionState extends State<InsightsSection> {
                   ],
                 ),
         ),
-        SizedBox(height: Dimens.dimen_16),
+        SizedBox(height: Dimens.dimen_12),
         TablePagination(
           currentPage: page,
           totalPages: totalPages,
@@ -259,38 +245,45 @@ class _InsightRow extends StatelessWidget {
     required this.striped,
   });
 
-  static const double _wideRowHeight = 50;
-
   @override
   Widget build(BuildContext context) {
     return Container(
-      // Wide rows share one height; narrow rows stack three lines and grow.
-      height: isWide ? Dimens.getAdjustedDimen(_wideRowHeight) : null,
       padding: EdgeInsets.symmetric(
         horizontal: Dimens.dimen_16,
-        vertical: isWide ? 0 : Dimens.dimen_12,
+        vertical: Dimens.dimen_12,
       ),
       color: striped ? HBColors.secondaryBackground : HBColors.whitePrimary,
-      child: isWide ? _buildWide() : _buildNarrow(),
+      child: isWide ? _buildWide(context) : _buildNarrow(context),
     );
   }
 
-  Widget _buildWide() {
+  /// Name and city share the width left by the fixed description and tag
+  /// columns.
+  Widget _buildWide(BuildContext context) {
+    final gap = SizedBox(width: Dimens.dimen_16);
+
     return Row(
       children: [
-        Expanded(flex: 3, child: _name()),
-        Expanded(flex: 3, child: _secondary(item.city)),
-        Expanded(flex: 4, child: _secondary(item.description)),
-        Expanded(
-          flex: 3,
+        Expanded(child: _name()),
+        gap,
+        Expanded(child: _secondary(item.city)),
+        gap,
+        SizedBox(
+          width: Dimens.dimen_300,
+          child: _secondary(item.description),
+        ),
+        gap,
+        SizedBox(
+          width: Dimens.dimen_150,
           child: Align(alignment: Alignment.centerLeft, child: _tag()),
         ),
-        _chevron(),
+        gap,
+        _chevron(context),
       ],
     );
   }
 
-  Widget _buildNarrow() {
+  Widget _buildNarrow(BuildContext context) {
     return Row(
       children: [
         Expanded(
@@ -305,7 +298,7 @@ class _InsightRow extends StatelessWidget {
             ],
           ),
         ),
-        _chevron(),
+        _chevron(context),
       ],
     );
   }
@@ -324,7 +317,7 @@ class _InsightRow extends StatelessWidget {
     return HBTextView(
       data: text,
       style: TextStyles.getBodyB3Style(),
-      textColor: HBColors.blackLow,
+      textColor: HBColors.blackMedium,
       maxLines: 1,
       textOverflow: TextOverflow.ellipsis,
     );
@@ -332,11 +325,12 @@ class _InsightRow extends StatelessWidget {
 
   Widget _tag() => InsightTag(type: item.type);
 
-  Widget _chevron() {
-    return Icon(
-      Icons.chevron_right,
-      size: Dimens.dimen_24,
-      color: HBColors.blackLow,
+  Widget _chevron(BuildContext context) {
+    return HBImages.getLocalSVGImage(
+      HBImages.rightArrow,
+      context,
+      width: Dimens.dimen_32,
+      height: Dimens.dimen_32,
     );
   }
 }

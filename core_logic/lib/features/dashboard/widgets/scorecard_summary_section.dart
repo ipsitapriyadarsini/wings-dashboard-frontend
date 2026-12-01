@@ -10,11 +10,10 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
-import '../../utils/feature_images.dart';
 import '../model/scorecard_summary.dart';
-import '../utils/score_date_format.dart';
 import 'ranked_cafeterias_card.dart';
 import 'score_trend_card.dart';
+import 'scorecard_section_header.dart';
 
 class ScorecardSummarySection extends StatelessWidget {
   final ScorecardSummary summary;
@@ -23,21 +22,19 @@ class ScorecardSummarySection extends StatelessWidget {
 
   static const double _wideLayoutMinWidth = 900;
 
-  static const double _viewAllHeight = 44;
-
   @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildHeader(context),
-        SizedBox(height: Dimens.dimen_16),
+        ScorecardSectionHeader(lastUpdatedOn: summary.lastUpdatedOn),
+        SizedBox(height: Dimens.dimen_8),
         Container(
-          padding: EdgeInsets.all(Dimens.dimen_16),
+          padding: EdgeInsets.all(Dimens.dimen_12),
           decoration: BoxDecoration(
             color: HBColors.secondaryBackground,
-            border: Border.all(color: HBColors.greyLight),
+            border: Border.all(color: HBColors.grayHigh),
             borderRadius: BorderRadius.circular(Dimens.dimen_24),
           ),
           child: LayoutBuilder(
@@ -51,54 +48,15 @@ class ScorecardSummarySection extends StatelessWidget {
     );
   }
 
-  Widget _buildHeader(BuildContext context) {
-    final strings = inject<StringManager>();
-
-    return Row(
-      children: [
-        HBImages.getLocalSVGImage(
-          FeatureImages.bar,
-          context,
-          width: Dimens.dimen_28,
-          height: Dimens.dimen_28,
-        ),
-        SizedBox(width: Dimens.dimen_12),
-        Flexible(
-          child: HBTextView(
-            data: strings.getText(key: 'scorecard_section_title'),
-            style: TextStyles.getDisplayD4Style(),
-            textColor: HBColors.blackHigh,
-          ),
-        ),
-        if (summary.lastUpdatedOn != null)
-          Padding(
-            padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
-            child: HBTextView(
-              data: '•',
-              style: TextStyles.getSubHeadingS3Style(),
-              textColor: HBColors.blackLow,
-            ),
-          ),
-        if (summary.lastUpdatedOn != null)
-          Flexible(
-            child: HBTextView(
-              data: '${strings.getText(key: 'last_updated_on')} '
-                  '${ScoreDateFormat.dayMonthYear(summary.lastUpdatedOn!)}',
-              style: TextStyles.getSubHeadingS1Style(),
-              textColor: HBColors.blackLow,
-            ),
-          ),
-      ],
-    );
-  }
-
+  /// The score card takes a third of the width; the two rankings share the
+  /// rest, above the "view all" row.
   Widget _buildWideLayout(BuildContext context) {
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: _buildScoreCard()),
-          SizedBox(width: Dimens.dimen_16),
+          SizedBox(width: Dimens.dimen_12),
           Expanded(
             flex: 2,
             child: Column(
@@ -109,12 +67,12 @@ class ScorecardSummarySection extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       Expanded(child: _buildTopCard()),
-                      SizedBox(width: Dimens.dimen_16),
+                      SizedBox(width: Dimens.dimen_12),
                       Expanded(child: _buildBottomCard()),
                     ],
                   ),
                 ),
-                SizedBox(height: Dimens.dimen_16),
+                SizedBox(height: Dimens.dimen_12),
                 _buildViewAll(context),
               ],
             ),
@@ -130,11 +88,11 @@ class ScorecardSummarySection extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         _buildScoreCard(),
-        SizedBox(height: Dimens.dimen_16),
+        SizedBox(height: Dimens.dimen_12),
         _buildTopCard(),
-        SizedBox(height: Dimens.dimen_16),
+        SizedBox(height: Dimens.dimen_12),
         _buildBottomCard(),
-        SizedBox(height: Dimens.dimen_16),
+        SizedBox(height: Dimens.dimen_12),
         _buildViewAll(context),
       ],
     );
@@ -167,8 +125,10 @@ class ScorecardSummarySection extends StatelessWidget {
     return HbGestureDetector(
       onTap: () => context.go(AppRoutes.scorecards.fullPath),
       child: Container(
-        height: Dimens.getAdjustedDimen(_viewAllHeight),
-        padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_16),
+        padding: EdgeInsets.symmetric(
+          horizontal: Dimens.dimen_12,
+          vertical: Dimens.dimen_10,
+        ),
         decoration: BoxDecoration(
           color: HBColors.whitePrimary,
           border: Border.all(color: HBColors.grayHigh),
@@ -184,10 +144,12 @@ class ScorecardSummarySection extends StatelessWidget {
                 textColor: HBColors.purplePrimary,
               ),
             ),
-            Icon(
-              Icons.chevron_right,
-              color: HBColors.blackLow,
-              size: Dimens.dimen_24,
+            SizedBox(width: Dimens.dimen_8),
+            HBImages.getLocalSVGImage(
+              HBImages.rightArrow,
+              context,
+              width: Dimens.dimen_24,
+              height: Dimens.dimen_24,
             ),
           ],
         ),

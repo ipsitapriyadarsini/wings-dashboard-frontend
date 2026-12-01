@@ -77,6 +77,8 @@ class URLConstants {
 
   static const String wingsInsights = 'api/v3/wings/insights';
 
+  static const String wingsMetricsTiles = 'api/v3/wings/metrics_tiles';
+
   static const String wingsChecklistSummary = 'api/v3/wings/checklist_summary';
 
   static const String wingsChecklistCompletion =

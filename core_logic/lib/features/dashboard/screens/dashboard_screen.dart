@@ -21,6 +21,7 @@ import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
+import '../api/metrics_tiles_api.dart';
 import '../bloc/cafe_score_bloc.dart';
 import '../bloc/cafe_score_event.dart';
 import '../bloc/cafe_score_state.dart';
@@ -46,17 +47,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
     responseObject: null,
   );
 
-  // Used until the user picks a date range in the filter.
-  static const String _defaultDateFilter = 'last_month';
+  // The score card's range until the user picks one it supports.
+  static const String _defaultScoreDateFilter = 'last_month';
+
+  /// The score card only takes whole weeks and months. The API rejects the
+  /// top bar's other ranges (today, yesterday, last 7 or 30 days).
+  static const Set<String> _scoreDateFilters = {
+    'this_week',
+    'last_week',
+    'this_month',
+    'last_month',
+    'last_3_months',
+  };
 
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
 
   final CafeScoreBloc _cafeScoreBloc = CafeScoreBloc();
 
+  /// All values are missing until the tiles API answers.
+  OperationsSummary _operationsSummary = const OperationsSummary();
+
+  /// Bumped per tiles request, so a response that arrives late is dropped.
+  int _operationsRequestId = 0;
+
   @override
   void initState() {
     super.initState();
     _loadCafeScore();
+    _loadOperationsSummary();
   }
 
   @override
@@ -65,27 +83,34 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  String get _dateFilterKey =>
-      _selectedFilter.selectedDateFilterKey ?? _defaultDateFilter;
+  /// API key of the top-bar date range, for the tiles and the insights. Null
+  /// until the user picks one; the API then uses its default, yesterday.
+  String? get _topBarDateFilter => _selectedFilter.selectedDateFilterKey;
+
+  /// The top-bar range when the score card supports it, else its default.
+  String get _scoreDateFilter {
+    final picked = _topBarDateFilter;
+    return picked != null && _scoreDateFilters.contains(picked)
+        ? picked
+        : _defaultScoreDateFilter;
+  }
 
   void _loadCafeScore() {
     _cafeScoreBloc.add(GetCafeScore(
-      dateFilter: _dateFilterKey,
+      dateFilter: _scoreDateFilter,
     ));
   }
 
-  // Placeholder until the operations API is wired.
-  final OperationsSummary _operationsSummary = const OperationsSummary(
-    averageRating: 4.2,
-    attendance: [
-      MetricValue(label: 'SM Attendance', percent: 72),
-      MetricValue(label: 'Punctuality', percent: 72),
-    ],
-    checklist: [
-      MetricValue(label: 'Checklists fill rate', percent: 72),
-      MetricValue(label: 'Quality score', percent: 72),
-    ],
-  );
+  /// Loads the rating, attendance and checklist tiles. They show "—" until
+  /// the response arrives, and when the request fails.
+  Future<void> _loadOperationsSummary() async {
+    final id = ++_operationsRequestId;
+
+    final summary = await MetricsTilesApi.fetch(dateFilter: _topBarDateFilter);
+    if (!mounted || id != _operationsRequestId) return;
+
+    setState(() => _operationsSummary = summary ?? const OperationsSummary());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -142,7 +167,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return MobileDashboardView(
         scorecardSummary: scorecardSummary,
         operationsSummary: _operationsSummary,
-        dateFilter: _dateFilterKey,
+        dateFilter: _topBarDateFilter,
         dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
         selectedFilter: _selectedFilter,
         onOpenFilter: _openDashboardFilter,
@@ -154,25 +179,27 @@ class _DashboardScreenState extends State<DashboardScreen> {
       children: [
         FilterHeader(
           dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
-          // selectedFilter: _selectedFilter,
           onOpenFilter: _openDashboardFilter,
+          padding: EdgeInsets.only(
+            top: Dimens.dimen_24,
+            bottom: Dimens.dimen_28,
+          ),
         ),
-        Padding(
-          padding: EdgeInsets.only(top: Dimens.dimen_28),
-          child: const Separator(separatorType: SeparatorType.single),
-        ),
-        SizedBox(height: Dimens.dimen_28),
+        const Separator(separatorType: SeparatorType.single),
         Expanded(
           child: SingleChildScrollView(
-            padding: EdgeInsets.only(bottom: Dimens.dimen_200),
+            padding: EdgeInsets.only(
+              top: Dimens.dimen_28,
+              bottom: Dimens.dimen_200,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ScorecardSummarySection(summary: scorecardSummary),
-                SizedBox(height: Dimens.dimen_48),
+                SizedBox(height: Dimens.dimen_56),
                 OperationsSummarySection(summary: _operationsSummary),
-                SizedBox(height: Dimens.dimen_48),
-                InsightsSection(dateFilter: _dateFilterKey),
+                SizedBox(height: Dimens.dimen_56),
+                InsightsSection(dateFilter: _topBarDateFilter),
               ],
             ),
           ),
@@ -191,8 +218,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
       initialType: initialType,
     );
     if (updated != null && mounted) {
-      setState(() => _selectedFilter = updated);
+      setState(() {
+        _selectedFilter = updated;
+        // Clears the tiles of the previous range while the new ones load.
+        _operationsSummary = const OperationsSummary();
+      });
       _loadCafeScore();
+      _loadOperationsSummary();
     }
   }
 }

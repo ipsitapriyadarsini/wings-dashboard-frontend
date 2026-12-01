@@ -1,3 +1,4 @@
+import 'package:core_flutter/core/ds_widgets/gesture_detector/hb_gesture_detector.dart';
 import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
@@ -47,26 +48,30 @@ class BaseLayoutMobile extends StatelessWidget {
       scrolledUnderElevation: 0,
       elevation: 0,
       centerTitle: false,
-      titleSpacing: 0,
+      // Menu icon at 16 from the edge, title 8 after it.
+      leadingWidth: Dimens.dimen_40,
+      titleSpacing: Dimens.dimen_8,
       leading: Builder(
-        builder: (context) => isDashboard
-            ? IconButton(
-                icon: const Icon(Icons.menu, color: HBColors.purplePrimary),
-                onPressed: () => Scaffold.of(context).openDrawer(),
-              )
-            : IconButton(
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: HBColors.purplePrimary,
-                ),
-                onPressed: () => context.go(AppRoutes.dashboard.fullPath),
-              ),
+        builder: (context) => HbGestureDetector(
+          onTap: isDashboard
+              ? () => Scaffold.of(context).openDrawer()
+              : () => context.go(AppRoutes.dashboard.fullPath),
+          child: Padding(
+            padding: EdgeInsets.only(left: Dimens.dimen_16),
+            child: HBImages.getLocalSVGImage(
+              isDashboard ? HBImages.hamburger : HBImages.toolbarBackPurple,
+              context,
+              width: Dimens.dimen_24,
+              height: Dimens.dimen_24,
+            ),
+          ),
+        ),
       ),
       title: HBTextView(
         data: isDashboard
             ? inject<StringManager>().getText(key: 'wings_app_name')
             : selectedRoute.pageTitle,
-        style: TextStyles.getHeadingH2Style(),
+        style: TextStyles.getHeadingH4Style(),
         textColor: HBColors.blackHigh,
       ),
     );

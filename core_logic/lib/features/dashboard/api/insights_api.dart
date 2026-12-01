@@ -10,8 +10,9 @@ import '../model/insights_page.dart';
 class InsightsApi {
   const InsightsApi._();
 
+  /// Without a [dateFilter] the API uses the top bar's default, yesterday.
   static Future<InsightsPage?> fetch({
-    required String dateFilter,
+    String? dateFilter,
     InsightType? gap,
     required int page,
     required int limit,
@@ -20,7 +21,7 @@ class InsightsApi {
       URLConstants.wingsInsights,
       RequestMethod.post,
       data: <String, dynamic>{
-        'date_filter': dateFilter,
+        if (dateFilter != null) 'date_filter': dateFilter,
         if (gap != null) 'gap': gap.apiKey,
         'page': page,
         'limit': limit,

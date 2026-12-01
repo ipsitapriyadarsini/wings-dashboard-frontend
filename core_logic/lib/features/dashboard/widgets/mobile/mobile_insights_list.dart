@@ -11,6 +11,7 @@ import '../../../utils/feature_images.dart';
 import '../../model/insight_item.dart';
 import '../insight_filter_chip.dart';
 import '../insight_tag.dart';
+import '../titled_panel.dart';
 
 class MobileInsightsList extends StatelessWidget {
   /// The insights loaded so far.
@@ -45,10 +46,17 @@ class MobileInsightsList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildTitle(context),
-        SizedBox(height: Dimens.dimen_12),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: SectionTitle(
+            iconPath: FeatureImages.disclaimer,
+            title: inject<StringManager>().getText(key: 'insights_actionable'),
+            compact: true,
+          ),
+        ),
+        SizedBox(height: Dimens.dimen_8),
         _buildChips(),
-        SizedBox(height: Dimens.dimen_12),
+        SizedBox(height: Dimens.dimen_8),
         if (items.isEmpty && !isLoadingMore)
           _buildEmpty(
             loadFailed ? 'something_went_wrong' : 'no_results',
@@ -63,46 +71,28 @@ class MobileInsightsList extends StatelessWidget {
     );
   }
 
-  Widget _buildTitle(BuildContext context) {
-    return Row(
-      children: [
-        HBImages.getLocalSVGImage(
-          FeatureImages.disclaimer,
-          context,
-          width: Dimens.dimen_20,
-          height: Dimens.dimen_20,
-        ),
-        SizedBox(width: Dimens.dimen_8),
-        Flexible(
-          child: HBTextView(
-            data: inject<StringManager>().getText(key: 'insights_actionable'),
-            style: TextStyles.getSubHeadingS2Style(),
-            textColor: HBColors.blackHigh,
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildChips() {
     final strings = inject<StringManager>();
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: EdgeInsets.symmetric(vertical: Dimens.dimen_6),
       child: Row(
         children: [
           InsightFilterChip(
             label: '${strings.getText(key: 'filter_all')} ($totalCount)',
             selected: selectedType == null,
             onTap: () => onSelectType(null),
+            compact: true,
           ),
           for (final type in InsightType.values) ...[
-            SizedBox(width: Dimens.dimen_8),
+            SizedBox(width: Dimens.dimen_6),
             InsightFilterChip(
               label: '${strings.getText(key: type.labelKey)} '
                   '(${countsByType[type] ?? 0})',
               selected: selectedType == type,
               onTap: () => onSelectType(type),
+              compact: true,
             ),
           ],
         ],
@@ -161,28 +151,20 @@ class _InsightCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: HBTextView(
-                        data: item.cafeteriaName,
-                        style: TextStyles.getSubHeadingS2Style(),
-                        textColor: HBColors.purplePrimary,
-                        maxLines: 1,
-                        textOverflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    SizedBox(width: Dimens.dimen_8),
-                    InsightTag(type: item.type),
-                  ],
+                HBTextView(
+                  data: item.cafeteriaName,
+                  style: TextStyles.getSubHeadingS2Style(),
+                  textColor: HBColors.purplePrimary,
+                  maxLines: 1,
+                  textOverflow: TextOverflow.ellipsis,
                 ),
-                SizedBox(height: Dimens.dimen_4),
+                SizedBox(height: Dimens.dimen_2),
                 HBTextView(
                   data: item.city,
                   style: TextStyles.getBodyB3Style(),
                   textColor: HBColors.blackMedium,
                 ),
-                SizedBox(height: Dimens.dimen_4),
+                SizedBox(height: Dimens.dimen_2),
                 HBTextView(
                   data: item.description,
                   style: TextStyles.getBodyB3Style(),
@@ -191,10 +173,14 @@ class _InsightCard extends StatelessWidget {
               ],
             ),
           ),
-          Icon(
-            Icons.chevron_right,
-            size: Dimens.dimen_24,
-            color: HBColors.blackLow,
+          SizedBox(width: Dimens.dimen_4),
+          InsightTag(type: item.type, compact: true),
+          SizedBox(width: Dimens.dimen_6),
+          HBImages.getLocalSVGImage(
+            HBImages.rightArrow,
+            context,
+            width: Dimens.dimen_20,
+            height: Dimens.dimen_20,
           ),
         ],
       ),

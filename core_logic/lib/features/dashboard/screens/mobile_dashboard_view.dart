@@ -20,12 +20,14 @@ import '../widgets/mobile/mobile_insights_list.dart';
 import '../widgets/mobile/ranked_cafeterias_tabs_card.dart';
 import '../widgets/operations_summary_section.dart';
 import '../widgets/score_trend_card.dart';
+import '../widgets/scorecard_section_header.dart';
 
 class MobileDashboardView extends StatefulWidget {
   final ScorecardSummary scorecardSummary;
   final OperationsSummary operationsSummary;
 
-  final String dateFilter;
+  /// API key of the top-bar date range; null until the user picks one.
+  final String? dateFilter;
 
   final String dateLabel;
   final SelectedFilter selectedFilter;
@@ -48,9 +50,6 @@ class MobileDashboardView extends StatefulWidget {
 
 class _MobileDashboardViewState extends State<MobileDashboardView> {
   static const int _pageSize = 10;
-
-  // Placeholder until the API provides the score's grade.
-  static const String _grade = 'A+';
 
   final ScrollController _scrollController = ScrollController();
   late final PaginatedLoader<InsightItem> _insights;
@@ -108,27 +107,30 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
     final strings = inject<StringManager>();
     final summary = widget.scorecardSummary;
     final operations = widget.operationsSummary;
-    final gap = SizedBox(height: Dimens.dimen_24);
+    final gap = SizedBox(height: Dimens.dimen_36);
 
     final content = SingleChildScrollView(
       controller: _scrollController,
       padding: EdgeInsets.fromLTRB(
         Dimens.dimen_8,
-        Dimens.dimen_8,
+        Dimens.dimen_28,
         Dimens.dimen_8,
         Dimens.dimen_24,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScoreTrendCard(
-            title: strings.getText(key: 'sm_score'),
-            grade: _grade,
-            // No subtitle: the card shows the API's next update date.
-            trend: summary.trend,
-            fillWidth: true,
+          ScorecardSectionHeader(
+            lastUpdatedOn: summary.lastUpdatedOn,
+            compact: true,
           ),
-          SizedBox(height: Dimens.dimen_12),
+          SizedBox(height: Dimens.dimen_8),
+          ScoreTrendCard(
+            title: strings.getText(key: 'cafeteria_score'),
+            trend: summary.trend,
+            compact: true,
+          ),
+          SizedBox(height: Dimens.dimen_8),
           RankedCafeteriasTabsCard(
             topCafeterias: summary.topCafeterias,
             bottomCafeterias: summary.bottomCafeterias,
@@ -155,8 +157,13 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
         FilterHeader(
           scrollable: true,
           dateLabel: widget.dateLabel,
-          // selectedFilter: widget.selectedFilter,
           onOpenFilter: widget.onOpenFilter,
+          padding: EdgeInsets.fromLTRB(
+            Dimens.dimen_16,
+            Dimens.dimen_8,
+            Dimens.dimen_16,
+            Dimens.dimen_12,
+          ),
         ),
         const Separator(separatorType: SeparatorType.single),
         Expanded(

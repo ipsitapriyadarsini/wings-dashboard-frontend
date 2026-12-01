@@ -1,4 +1,5 @@
 import 'package:core_flutter/core/ds_widgets/gesture_detector/hb_gesture_detector.dart';
+import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
@@ -43,22 +44,22 @@ class TablePagination extends StatelessWidget {
     return Wrap(
       alignment: WrapAlignment.end,
       crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: Dimens.dimen_8,
+      spacing: Dimens.dimen_4,
       runSpacing: Dimens.dimen_8,
       children: [
         _textButton(
-          label: '< ${strings.getText(key: 'prev')}',
+          label: strings.getText(key: 'prev'),
           enabled: hasPrev,
           onTap: () => onPageChanged(currentPage - 1),
         ),
         for (var page = firstPage; page <= lastPage; page++) _pageNumber(page),
         _textButton(
-          label: '${strings.getText(key: 'next')} >',
+          label: strings.getText(key: 'next'),
           enabled: hasNext,
           onTap: () => onPageChanged(currentPage + 1),
         ),
-        SizedBox(width: Dimens.dimen_16),
-        _buildPageSizePicker(strings),
+        SizedBox(width: Dimens.dimen_36),
+        _buildPageSizePicker(context, strings),
       ],
     );
   }
@@ -74,11 +75,13 @@ class TablePagination extends StatelessWidget {
   }) {
     return HbGestureDetector(
       onTap: enabled ? onTap : null,
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
+      child: Container(
+        width: Dimens.dimen_64,
+        height: Dimens.dimen_40,
+        alignment: Alignment.center,
         child: HBTextView(
           data: label,
-          style: TextStyles.getSubHeadingS1Style(),
+          style: TextStyles.getHeadingH2RegStyle(),
           textColor: enabled ? HBColors.blackHigh : HBColors.blackLow,
         ),
       ),
@@ -91,8 +94,8 @@ class TablePagination extends StatelessWidget {
     return HbGestureDetector(
       onTap: () => onPageChanged(page),
       child: Container(
-        width: Dimens.dimen_32 + Dimens.dimen_4,
-        height: Dimens.dimen_32 + Dimens.dimen_4,
+        width: Dimens.dimen_40,
+        height: Dimens.dimen_40,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? HBColors.purpleSecondary : null,
@@ -100,15 +103,15 @@ class TablePagination extends StatelessWidget {
         ),
         child: HBTextView(
           data: '$page',
-          style: TextStyles.getSubHeadingS1Style(),
-          textColor: selected ? HBColors.purplePrimary : HBColors.blackHigh,
+          style: TextStyles.getHeadingH2RegStyle(),
+          textColor: HBColors.blackHigh,
         ),
       ),
     );
   }
 
-  Widget _buildPageSizePicker(StringManager strings) {
-    final textStyle = TextStyles.getSubHeadingS1Style();
+  Widget _buildPageSizePicker(BuildContext context, StringManager strings) {
+    final textStyle = TextStyles.getHeadingH2RegStyle();
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -141,18 +144,20 @@ class TablePagination extends StatelessWidget {
               children: [
                 HBTextView(
                   data: '$pageSize',
-                  style: TextStyles.getHeadingH3Style(),
+                  style: TextStyles.getHeadingH2Style(),
                   textColor: HBColors.blackHigh,
                 ),
-                Icon(
-                  Icons.arrow_drop_down,
-                  size: Dimens.dimen_24,
-                  color: HBColors.blackHigh,
+                HBImages.getLocalSVGImage(
+                  HBImages.hbSpinnerClose,
+                  context,
+                  width: Dimens.dimen_20,
+                  height: Dimens.dimen_20,
                 ),
               ],
             ),
           ),
         ),
+        SizedBox(width: Dimens.dimen_8),
         HBTextView(
           data: strings.getText(key: 'entries_per_page'),
           style: textStyle,
