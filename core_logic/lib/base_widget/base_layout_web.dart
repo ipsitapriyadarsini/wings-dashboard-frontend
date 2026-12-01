@@ -10,6 +10,7 @@ import 'package:go_router/go_router.dart';
 import '../features/utils/feature_images.dart';
 import '../features/utils/platform_specific_import/platform_admin_session.dart';
 import '../utility/hb_router.dart';
+import 'page_title.dart';
 import 'wings_menu.dart';
 
 class BaseLayoutWeb extends StatelessWidget {
@@ -70,11 +71,8 @@ class BaseLayoutWeb extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HBTextView(
-                      data: selectedRoute.pageTitle,
-                      style: TextStyles.getDisplayD3Style(),
-                      textColor: HBColors.blackHigh,
-                    ),
+                    if (!selectedRoute.drawsOwnTitle)
+                      PageTitle(title: selectedRoute.pageTitle),
                     Expanded(
                       child: ScrollConfiguration(
                         behavior: ScrollConfiguration.of(

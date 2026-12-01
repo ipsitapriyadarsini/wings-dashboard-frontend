@@ -1,4 +1,7 @@
 import 'package:core_flutter/core/ds_widgets/gesture_detector/hb_gesture_detector.dart';
+import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
+import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
+import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
@@ -7,129 +10,129 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
-import '../../dashboard/utils/score_format.dart';
+import '../../utils/feature_images.dart';
 import '../model/scorecard.dart';
 import '../model/sm_details.dart';
+import 'scorecard_parts.dart';
 import 'scorecard_trend_chart.dart';
 
 /// A site manager's scorecard: the SM score with its attendance and checklist
-/// breakdown, next to the score trend. [compact] is the phone layout: sections
-/// stacked and collapsed, without the trend.
+/// breakdown. On web the two groups sit side by side next to the score trend;
+/// [compact] is the phone layout, where each group's rows open behind a
+/// "View Details" link and there is no trend.
 class SmScorecardCard extends StatelessWidget {
   final Scorecard card;
   final bool compact;
 
   const SmScorecardCard({super.key, required this.card, this.compact = false});
 
+  /// Web: width of the attendance and of the checklist column.
+  static const double _columnWidth = 260;
+  static const double _webPlotHeight = 267;
+
   @override
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
     final manager = card.areaManager.isEmpty ? '-' : card.areaManager;
 
-    final header = Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.person,
-            size: Dimens.dimen_28, color: HBColors.purplePrimary),
-        SizedBox(width: Dimens.dimen_8),
-        Expanded(
-          child: HBTextView(
-            data: card.name.isEmpty ? '-' : card.name,
-            style: compact
-                ? TextStyles.getHeadingH4Style()
-                : TextStyles.getHeadingH2Style(),
-            textColor: HBColors.blackHigh,
-          ),
+        ScorecardTitle(
+          iconPath: FeatureImages.siteManager,
+          title: card.name,
+          trailing: compact
+              ? null
+              : '${strings.getText(key: 'area_manager')}: $manager',
+          compact: compact,
         ),
-        if (!compact)
-          HBTextView(
-            data: '${strings.getText(key: 'area_manager')}: $manager',
-            style: TextStyles.getSubHeadingS1Style(),
-            textColor: HBColors.blackMedium,
-          ),
+        SizedBox(height: compact ? Dimens.dimen_8 : Dimens.dimen_12),
+        compact ? _buildScorePanel(strings) : _buildWide(strings),
       ],
     );
+  }
 
-    final scorePanel = Container(
-      padding: EdgeInsets.all(compact ? Dimens.dimen_12 : Dimens.dimen_16),
+  Widget _buildWide(StringManager strings) {
+    return Container(
+      padding: EdgeInsets.all(Dimens.dimen_16),
       decoration: BoxDecoration(
-        color: HBColors.whitePrimary,
+        color: HBColors.secondaryBackground,
         border: Border.all(color: HBColors.grayHigh),
-        borderRadius: BorderRadius.circular(Dimens.dimen_16),
+        borderRadius: BorderRadius.circular(Dimens.dimen_24),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+      child: Row(
         children: [
-          _ScoreHeader(card: card),
-          _divider(),
-          if (card.noScoreMessage.isNotEmpty)
-            HBTextView(
-              data: card.noScoreMessage,
-              style: TextStyles.getSubHeadingS3Style(),
-              textColor: HBColors.blackMedium,
-              textAlignment: TextAlign.center,
-            )
-          else
-            _sections(strings),
-          if (compact) ...[
-            SizedBox(height: Dimens.dimen_12),
-            Container(
-              padding: EdgeInsets.all(Dimens.dimen_12),
-              decoration: BoxDecoration(
-                color: HBColors.purpleSecondary.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(Dimens.dimen_8),
-              ),
-              child: HBTextView(
-                data: '${strings.getText(key: 'area_manager_title')}  :  '
-                    '$manager',
-                style: TextStyles.getBodyB2Style(),
-                textColor: HBColors.purplePrimary,
+          _buildScorePanel(strings),
+          if (card.trend.length > 1) ...[
+            SizedBox(width: Dimens.dimen_12),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: Dimens.dimen_16,
+                  vertical: Dimens.dimen_12,
+                ),
+                child: ScorecardTrendChart(
+                  trend: card.trend,
+                  plotHeight: Dimens.getAdjustedDimen(_webPlotHeight),
+                ),
               ),
             ),
           ],
         ],
       ),
     );
+  }
 
-    return Column(
+  /// The white card: score row, then the two groups or the no-score reason.
+  Widget _buildScorePanel(StringManager strings) {
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
-          child: header,
-        ),
+        _ScoreHeader(card: card, compact: compact),
         SizedBox(height: Dimens.dimen_12),
-        if (compact)
-          scorePanel
+        const Separator(separatorType: SeparatorType.single),
+        SizedBox(height: Dimens.dimen_12),
+        if (card.noScoreMessage.isNotEmpty)
+          HBTextView(
+            data: card.noScoreMessage,
+            style: TextStyles.getSubHeadingS3Style(),
+            textColor: HBColors.blackMedium,
+            textAlignment: TextAlign.center,
+          )
         else
-          Container(
-            padding: EdgeInsets.all(Dimens.dimen_16),
-            decoration: BoxDecoration(
-              color: HBColors.secondaryBackground,
-              border: Border.all(color: HBColors.grayHigh),
-              borderRadius: BorderRadius.circular(Dimens.dimen_24),
-            ),
-            child: Row(
-              children: [
-                Expanded(flex: 3, child: scorePanel),
-                if (card.trend.length > 1) ...[
-                  SizedBox(width: Dimens.dimen_24),
-                  Expanded(
-                    flex: 2,
-                    child: ScorecardTrendChart(
-                      trend: card.trend,
-                      height: Dimens.dimen_200,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
+          _buildSections(strings),
+        if (compact) ...[
+          SizedBox(height: Dimens.dimen_12),
+          AreaManagerPill(name: card.areaManager),
+        ],
       ],
+    );
+
+    return Container(
+      padding: EdgeInsets.all(compact ? Dimens.dimen_12 : Dimens.dimen_16),
+      decoration: BoxDecoration(
+        color: HBColors.whitePrimary,
+        border: Border.all(color: HBColors.grayHigh),
+        borderRadius:
+            BorderRadius.circular(compact ? Dimens.dimen_8 : Dimens.dimen_16),
+      ),
+      // On web the card is as wide as its two columns and their divider.
+      child: compact
+          ? content
+          : SizedBox(
+              width: Dimens.getAdjustedDimen(_columnWidth) * 2 +
+                  _columnDividerWidth,
+              child: content,
+            ),
     );
   }
 
-  Widget _sections(StringManager strings) {
+  /// 16 either side of a 1px rule.
+  static double get _columnDividerWidth => Dimens.dimen_32 + 1;
+
+  Widget _buildSections(StringManager strings) {
     String text(String key) => strings.getText(key: key);
     final d = card.details;
 
@@ -138,17 +141,31 @@ class SmScorecardCard extends StatelessWidget {
       subtitle: '${text('total_rosters')}: ${card.totalRosters}',
       score: d.attendance,
       color: HBColors.greenPrimary,
+      trackColor: HBColors.greenSecondary,
       collapsible: compact,
       rows: [
-        _CountRow(text('present_rosters'), card.presentRosters),
+        // The phone design shows present out of total; web shows the count.
+        if (compact)
+          _PartRow(
+            text('present_rosters'),
+            ScorePart(
+              value: card.presentRosters.toDouble(),
+              max: card.totalRosters.toDouble(),
+            ),
+          )
+        else
+          _CountRow(text('present_rosters'), card.presentRosters),
         _PartRow(text('attendance_score'), d.attendanceScore),
         _PartRow(text('punctuality_score'), d.punctuality),
-        _SubRows([
-          _PartRow(text('marked_in'), d.markedIn, small: true),
-          _PartRow(text('marked_out'), d.markedOut, small: true),
-          _PartRow(text('at_site_marking_in'), d.atSiteIn, small: true),
-          _PartRow(text('at_site_marking_out'), d.atSiteOut, small: true),
-        ]),
+        _SubRows(
+          rows: [
+            _PartRow(text('marked_in'), d.markedIn, small: true),
+            _PartRow(text('marked_out'), d.markedOut, small: true),
+            _PartRow(text('at_site_marking_in'), d.atSiteIn, small: true),
+            _PartRow(text('at_site_marking_out'), d.atSiteOut, small: true),
+          ],
+          padded: !compact,
+        ),
       ],
     );
     final checklist = _Section(
@@ -156,9 +173,10 @@ class SmScorecardCard extends StatelessWidget {
       subtitle: '${text('total_questions_asked')}: ${card.totalQuestions}',
       score: d.checklist,
       color: HBColors.yellowPrimary,
+      trackColor: HBColors.yellowSecondary,
       valueColor: HBColors.orangePrimary,
       collapsible: compact,
-      dividerAfterRows: compact,
+      dividerAfterRows: true,
       rows: [
         _CountRow(text('total_checklist_mapped'), card.checklistsMapped),
         _CountRow(text('total_checklist_filled'), card.checklistsFilled),
@@ -170,7 +188,14 @@ class SmScorecardCard extends StatelessWidget {
     if (compact) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [attendance, _divider(), checklist],
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          attendance,
+          SizedBox(height: Dimens.dimen_12),
+          const Separator(separatorType: SeparatorType.single),
+          SizedBox(height: Dimens.dimen_12),
+          checklist,
+        ],
       );
     }
     return IntrinsicHeight(
@@ -178,7 +203,11 @@ class SmScorecardCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(child: attendance),
-          VerticalDivider(width: Dimens.dimen_32, color: HBColors.grayHigh),
+          VerticalDivider(
+            width: _columnDividerWidth,
+            thickness: 1,
+            color: HBColors.grayHigh,
+          ),
           Expanded(child: checklist),
         ],
       ),
@@ -186,61 +215,81 @@ class SmScorecardCard extends StatelessWidget {
   }
 }
 
-Widget _divider() => Divider(height: Dimens.dimen_24, color: HBColors.grayHigh);
-
 /// "SM Score ▬▬▬ 90/100 [A+]".
 class _ScoreHeader extends StatelessWidget {
   final Scorecard card;
+  final bool compact;
 
-  const _ScoreHeader({required this.card});
+  const _ScoreHeader({required this.card, required this.compact});
+
+  static const double _webLabelWidth = 140;
 
   @override
   Widget build(BuildContext context) {
-    final scored = card.noScoreMessage.isEmpty;
+    final gap = SizedBox(width: compact ? Dimens.dimen_8 : Dimens.dimen_16);
+    final value = ScoreFraction(
+      part: card.total,
+      // Web: Bold 14 on an 18 line; the token's own line height is 1.
+      valueStyle: compact
+          ? TextStyles.getBodyB1Style()
+          : TextStyles.getButtonTextMediumStyle().copyWith(height: 18 / 14),
+      valueColor: HBColors.purplePrimary,
+      maxStyle:
+          compact ? TextStyles.getBodyB3Style() : TextStyles.getBodyB5Style(),
+    );
+
     return Row(
       children: [
-        HBTextView(
-          data: inject<StringManager>().getText(key: 'sm_score'),
-          style: TextStyles.getSubHeadingS2Style(),
-          textColor: HBColors.blackHigh,
+        SizedBox(
+          width: compact
+              ? Dimens.dimen_80
+              : Dimens.getAdjustedDimen(_webLabelWidth),
+          child: HBTextView(
+            data: inject<StringManager>().getText(key: 'sm_score'),
+            style: TextStyles.getSubHeadingS2Style(),
+            textColor: HBColors.blackHigh,
+          ),
         ),
-        SizedBox(width: Dimens.dimen_16),
+        gap,
         Expanded(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(Dimens.dimen_12),
-            child: LinearProgressIndicator(
-              value: ScorePart(scored ? card.earned : null, card.max).fraction,
-              minHeight: Dimens.dimen_6,
-              color: HBColors.purplePrimary,
-              backgroundColor: HBColors.grayHigh,
+          child: ScoreBar(
+            fraction: card.total.fraction,
+            color: HBColors.purplePrimary,
+            height: compact ? Dimens.dimen_4 : Dimens.dimen_6,
+          ),
+        ),
+        gap,
+        if (compact)
+          value
+        else
+          SizedBox(
+            width: Dimens.dimen_50,
+            // Shrinks a long value such as "0.01/100" instead of cutting it.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: value,
             ),
           ),
-        ),
-        SizedBox(width: Dimens.dimen_16),
-        Text.rich(TextSpan(children: [
-          TextSpan(
-            text: scored ? ScoreFormat.score(card.earned) : '-',
-            style: TextStyles.getSubHeadingS2Style()
-                .copyWith(color: HBColors.purplePrimary),
-          ),
-          TextSpan(
-            text: '/${ScoreFormat.score(card.max)}',
-            style:
-                TextStyles.getBodyB5Style().copyWith(color: HBColors.blackLow),
-          ),
-        ])),
         if (card.grade.isNotEmpty) ...[
-          SizedBox(width: Dimens.dimen_16),
+          gap,
           Container(
+            width: compact ? Dimens.dimen_36 : null,
+            alignment: compact ? Alignment.center : null,
             padding: EdgeInsets.symmetric(
-                horizontal: Dimens.dimen_8, vertical: Dimens.dimen_4),
+              horizontal: compact ? 0 : Dimens.dimen_8,
+              vertical: Dimens.dimen_4,
+            ),
             decoration: BoxDecoration(
               color: HBColors.purplePrimary,
               borderRadius: BorderRadius.circular(Dimens.dimen_4),
             ),
             child: HBTextView(
               data: card.grade,
-              style: TextStyles.getBodyB1Style(),
+              // Web: the same bold 12 on a line of its own height.
+              style: compact
+                  ? TextStyles.getBodyB1Style()
+                  : TextStyles.getBodyB1Style().copyWith(height: 1),
               textColor: HBColors.whitePrimary,
             ),
           ),
@@ -250,20 +299,22 @@ class _ScoreHeader extends StatelessWidget {
   }
 }
 
-/// A titled block with a score ring and its rows. When [collapsible], the rows
-/// sit behind a "View Details" link.
+/// A titled block with a score ring and its rows. When [collapsible] (phone),
+/// the rows sit in a grey panel behind a "View Details" link.
 class _Section extends StatefulWidget {
   final String title;
   final String subtitle;
   final ScorePart score;
   final Color color;
+  final Color trackColor;
 
   /// Colour of the value inside the ring; [color] when null.
   final Color? valueColor;
   final bool collapsible;
   final List<Widget> rows;
 
-  /// Draws a divider below the rows while they show.
+  /// Phone: draws a rule under the rows while they show, to part them from
+  /// what follows the section.
   final bool dividerAfterRows;
 
   const _Section({
@@ -271,6 +322,7 @@ class _Section extends StatefulWidget {
     required this.subtitle,
     required this.score,
     required this.color,
+    required this.trackColor,
     this.valueColor,
     required this.collapsible,
     required this.rows,
@@ -286,7 +338,6 @@ class _SectionState extends State<_Section> {
 
   @override
   Widget build(BuildContext context) {
-    final showRows = !widget.collapsible || _open;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -307,107 +358,126 @@ class _SectionState extends State<_Section> {
                     style: TextStyles.getBodyB5Style(),
                     textColor: HBColors.blackLow,
                   ),
-                  if (widget.collapsible) _toggle(),
+                  if (widget.collapsible) _toggle(context),
                 ],
               ),
             ),
             _ring(),
           ],
         ),
-        if (showRows) ...[
-          if (widget.collapsible) ...[
-            SizedBox(height: Dimens.dimen_12),
-            Container(
-              padding: EdgeInsets.fromLTRB(Dimens.dimen_8, Dimens.dimen_12,
-                  Dimens.dimen_8, Dimens.dimen_6),
-              decoration: BoxDecoration(
-                color: HBColors.secondaryBackground,
-                borderRadius: BorderRadius.circular(Dimens.dimen_8),
-              ),
-              child: _rows(),
+        if (!widget.collapsible) ...[
+          SizedBox(height: Dimens.dimen_8),
+          const Separator(separatorType: SeparatorType.single),
+          SizedBox(height: Dimens.dimen_8),
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: Dimens.dimen_4),
+            child: _rows(gap: Dimens.dimen_6),
+          ),
+        ] else if (_open) ...[
+          SizedBox(height: Dimens.dimen_12),
+          Container(
+            padding: EdgeInsets.all(Dimens.dimen_8),
+            decoration: BoxDecoration(
+              color: HBColors.secondaryBackground,
+              borderRadius: BorderRadius.circular(Dimens.dimen_8),
             ),
-          ] else ...[
-            _divider(),
-            _rows(),
-          ],
+            child: _rows(gap: Dimens.dimen_4),
+          ),
           if (widget.dividerAfterRows) ...[
             SizedBox(height: Dimens.dimen_12),
-            Divider(height: 1, color: HBColors.grayHigh),
+            const Separator(separatorType: SeparatorType.single),
           ],
         ],
       ],
     );
   }
 
-  Widget _rows() => Column(
+  Widget _rows({required double gap}) => Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final row in widget.rows)
-            Padding(
-              padding: EdgeInsets.only(bottom: Dimens.dimen_6),
-              child: row,
-            ),
+          for (var i = 0; i < widget.rows.length; i++) ...[
+            if (i > 0) SizedBox(height: gap),
+            widget.rows[i],
+          ],
         ],
       );
 
-  Widget _toggle() => HbGestureDetector(
-        onTap: () => setState(() => _open = !_open),
-        child: Padding(
-          padding: EdgeInsets.only(top: Dimens.dimen_4),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              HBTextView(
-                data: inject<StringManager>()
-                    .getText(key: _open ? 'hide_details' : 'view_details'),
-                style: TextStyles.getBodyB2Style()
-                    .copyWith(fontStyle: FontStyle.italic),
-                textColor: HBColors.purplePrimary,
-              ),
-              Icon(
-                _open ? Icons.keyboard_arrow_up : Icons.chevron_right,
-                size: Dimens.dimen_16,
-                color: HBColors.purplePrimary,
-              ),
-            ],
-          ),
+  Widget _toggle(BuildContext context) {
+    // The shared arrow is grey and points right; tint it, and turn it up
+    // while the details show.
+    final arrow = ColorFiltered(
+      colorFilter: const ColorFilter.mode(
+        HBColors.purplePrimary,
+        BlendMode.srcIn,
+      ),
+      child: HBImages.getLocalSVGImage(
+        HBImages.rightArrow,
+        context,
+        width: Dimens.dimen_18,
+        height: Dimens.dimen_18,
+      ),
+    );
+
+    return HbGestureDetector(
+      onTap: () => setState(() => _open = !_open),
+      child: Padding(
+        padding: EdgeInsets.only(top: Dimens.dimen_4),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            HBTextView(
+              data: inject<StringManager>()
+                  .getText(key: _open ? 'hide_details' : 'view_details'),
+              style: TextStyles.getBodyB2Style()
+                  .copyWith(fontStyle: FontStyle.italic),
+              textColor: HBColors.purplePrimary,
+            ),
+            _open ? RotatedBox(quarterTurns: 3, child: arrow) : arrow,
+          ],
         ),
-      );
+      ),
+    );
+  }
+
+  /// Web ring thickness; there is no token for it.
+  static const double _webRingStroke = 6.75;
 
   Widget _ring() {
-    final value = widget.score.value;
     // Larger on a phone, where the ring has the row's width to itself.
     final large = widget.collapsible;
+    final maxStyle = large
+        ? TextStyles.getBodyB5Style()
+        // Web: the same style at 7.5, to fit inside the small ring.
+        : TextStyles.getBodyB5Style()
+            .copyWith(fontSize: Dimens.getAdjustedDimen(7.5));
+
     return SizedBox.square(
-      dimension: large ? Dimens.dimen_72 : Dimens.dimen_56,
+      dimension: large ? Dimens.dimen_72 : Dimens.dimen_54,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Positioned.fill(
             child: CircularProgressIndicator(
               value: widget.score.fraction,
-              strokeWidth: large ? Dimens.dimen_8 : Dimens.dimen_6,
+              strokeWidth: large
+                  ? Dimens.dimen_9
+                  : Dimens.getAdjustedDimen(_webRingStroke),
               strokeAlign: BorderSide.strokeAlignInside,
+              strokeCap: StrokeCap.round,
               color: widget.color,
-              backgroundColor: widget.color.withValues(alpha: 0.15),
+              backgroundColor: widget.trackColor,
             ),
           ),
-          Text.rich(TextSpan(children: [
-            TextSpan(
-              text: value == null ? '-' : ScoreFormat.score(value),
-              style: (large
-                      ? TextStyles.getSubHeadingS2Style()
-                      : TextStyles.getBodyB5Style())
-                  .copyWith(color: widget.valueColor ?? widget.color),
-            ),
-            TextSpan(
-              text: '/${ScoreFormat.score(widget.score.max)}',
-              style: (large
-                      ? TextStyles.getBodyB2Style()
-                      : TextStyles.getBodyB6Style())
-                  .copyWith(color: HBColors.blackHigh),
-            ),
-          ])),
+          ScoreFraction(
+            part: widget.score,
+            valueStyle: large
+                ? TextStyles.getSubHeadingS2Style()
+                : TextStyles.getBodyB5Style(),
+            valueColor: widget.valueColor ?? widget.color,
+            maxStyle: maxStyle,
+            maxColor: HBColors.blackHigh,
+          ),
         ],
       ),
     );
@@ -449,11 +519,6 @@ class _PartRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final value = part.value;
-    final valueStyle =
-        small ? TextStyles.getBodyB2Style() : TextStyles.getSubHeadingS2Style();
-    final maxStyle =
-        small ? TextStyles.getBodyB6Style() : TextStyles.getBodyB3Style();
     return Row(
       children: [
         Expanded(
@@ -465,38 +530,47 @@ class _PartRow extends StatelessWidget {
             textColor: HBColors.blackHigh,
           ),
         ),
-        Text.rich(TextSpan(children: [
-          TextSpan(
-            text: value == null ? '-' : ScoreFormat.score(value),
-            style: valueStyle.copyWith(
-                color: small ? HBColors.blackHigh : HBColors.purplePrimary),
-          ),
-          TextSpan(
-            text: '/${ScoreFormat.score(part.max)}',
-            style: maxStyle.copyWith(color: HBColors.blackMedium),
-          ),
-        ])),
+        ScoreFraction(
+          part: part,
+          valueStyle: small
+              ? TextStyles.getBodyB2Style()
+              : TextStyles.getSubHeadingS2Style(),
+          valueColor: small ? HBColors.blackHigh : HBColors.purplePrimary,
+          maxStyle:
+              small ? TextStyles.getBodyB6Style() : TextStyles.getBodyB3Style(),
+          maxColor: HBColors.blackMedium,
+        ),
       ],
     );
   }
 }
 
-/// Rows indented behind a purple rule.
+/// Rows indented behind a purple rule. [padded] adds the web's space above
+/// and below the block.
 class _SubRows extends StatelessWidget {
   final List<Widget> rows;
+  final bool padded;
 
-  const _SubRows(this.rows);
+  const _SubRows({required this.rows, required this.padded});
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: EdgeInsets.only(left: Dimens.dimen_4),
-        padding: EdgeInsets.only(left: Dimens.dimen_6),
-        decoration: BoxDecoration(
-          border: Border(
-            left: BorderSide(
-                color: HBColors.purplePrimary.withValues(alpha: 0.5)),
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.symmetric(vertical: padded ? Dimens.dimen_4 : 0),
+        child: Container(
+          margin: EdgeInsets.only(left: Dimens.dimen_4),
+          padding: EdgeInsets.only(left: Dimens.dimen_6),
+          decoration: const BoxDecoration(
+            border: Border(left: BorderSide(color: HBColors.purplePrimary)),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) SizedBox(height: Dimens.dimen_3),
+                rows[i],
+              ],
+            ],
           ),
         ),
-        child: Column(children: rows),
       );
 }

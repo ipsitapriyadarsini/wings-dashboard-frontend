@@ -1,70 +1,84 @@
-/// One "20/25" style score. [value] is null when the API sent none.
+/// One "20/25" style score, from the API's `{earned, max}`. Both are null when
+/// the parameter did not apply to the period.
 class ScorePart {
   final double? value;
-  final double max;
+  final double? max;
 
-  const ScorePart(this.value, this.max);
+  const ScorePart({this.value, this.max});
+
+  /// False when the parameter did not apply; shown as "N/A".
+  bool get hasValue => value != null && max != null;
 
   double get fraction =>
-      value == null || max <= 0 ? 0 : (value! / max).clamp(0, 1).toDouble();
+      !hasValue || max! <= 0 ? 0 : (value! / max!).clamp(0, 1).toDouble();
 
-  /// Accepts a plain number or `{score|earned, max}`.
-  factory ScorePart.parse(dynamic raw, double max) {
-    if (raw is Map) {
-      return ScorePart(
-        _toDouble(raw['score'] ?? raw['earned']),
-        _toDouble(raw['max']) ?? max,
-      );
-    }
-    return ScorePart(_toDouble(raw), max);
+  factory ScorePart.fromJson(dynamic raw) {
+    if (raw is! Map) return const ScorePart();
+    return ScorePart(
+      value: _toDouble(raw['earned']),
+      max: _toDouble(raw['max']),
+    );
   }
 
-  static double? _toDouble(dynamic v) =>
-      v is num ? v.toDouble() : double.tryParse('$v');
+  static double? _toDouble(dynamic v) => v is num ? v.toDouble() : null;
 }
 
-/// The attendance and checklist breakdown of a site manager's score.
+/// The attendance and checklist breakdown of a site manager's score: the
+/// `attendance` and `checklist` groups of an `sm_scorecards` row.
 class SmDetails {
+  /// Attendance and punctuality together.
   final ScorePart attendance;
   final ScorePart attendanceScore;
+
+  /// The four punctuality checks together.
   final ScorePart punctuality;
   final ScorePart markedIn;
   final ScorePart markedOut;
   final ScorePart atSiteIn;
   final ScorePart atSiteOut;
+
+  /// Fill rate and quality together.
   final ScorePart checklist;
   final ScorePart fillRate;
   final ScorePart quality;
 
   const SmDetails({
-    this.attendance = const ScorePart(null, 50),
-    this.attendanceScore = const ScorePart(null, 25),
-    this.punctuality = const ScorePart(null, 25),
-    this.markedIn = const ScorePart(null, 25),
-    this.markedOut = const ScorePart(null, 25),
-    this.atSiteIn = const ScorePart(null, 25),
-    this.atSiteOut = const ScorePart(null, 25),
-    this.checklist = const ScorePart(null, 50),
-    this.fillRate = const ScorePart(null, 25),
-    this.quality = const ScorePart(null, 25),
+    this.attendance = const ScorePart(),
+    this.attendanceScore = const ScorePart(),
+    this.punctuality = const ScorePart(),
+    this.markedIn = const ScorePart(),
+    this.markedOut = const ScorePart(),
+    this.atSiteIn = const ScorePart(),
+    this.atSiteOut = const ScorePart(),
+    this.checklist = const ScorePart(),
+    this.fillRate = const ScorePart(),
+    this.quality = const ScorePart(),
   });
 
-  // TODO: no row with `attendance` or `checklist` has been seen, so the keys
-  // below are unconfirmed.
   factory SmDetails.fromJson(
     Map<String, dynamic> attendance,
     Map<String, dynamic> checklist,
-  ) =>
-      SmDetails(
-        attendance: ScorePart.parse(attendance, 50),
-        attendanceScore: ScorePart.parse(attendance['attendance_score'], 25),
-        punctuality: ScorePart.parse(attendance['punctuality_score'], 25),
-        markedIn: ScorePart.parse(attendance['marked_in'], 25),
-        markedOut: ScorePart.parse(attendance['marked_out'], 25),
-        atSiteIn: ScorePart.parse(attendance['at_site_in'], 25),
-        atSiteOut: ScorePart.parse(attendance['at_site_out'], 25),
-        checklist: ScorePart.parse(checklist, 50),
-        fillRate: ScorePart.parse(checklist['fill_rate'], 25),
-        quality: ScorePart.parse(checklist['quality_score'], 25),
-      );
+  ) {
+    // The punctuality checks arrive as a list, each naming its `param`.
+    final rawChecks = attendance['checks'];
+    final checks = <String, ScorePart>{
+      if (rawChecks is List)
+        for (final check in rawChecks.whereType<Map>())
+          '${check['param']}': ScorePart.fromJson(check),
+    };
+    ScorePart check(String param) => checks[param] ?? const ScorePart();
+
+    return SmDetails(
+      attendance: ScorePart.fromJson(attendance),
+      attendanceScore: ScorePart.fromJson(attendance['attendance']),
+      punctuality: ScorePart.fromJson(attendance['punctuality']),
+      markedIn: check('punctuality_checkin_time'),
+      markedOut: check('punctuality_checkout_time'),
+      atSiteIn: check('punctuality_checkin_location'),
+      atSiteOut: check('punctuality_checkout_location'),
+      checklist: ScorePart.fromJson(checklist),
+      fillRate: ScorePart.fromJson(checklist['fill_rate']),
+      quality: ScorePart.fromJson(checklist['quality_score']),
+    );
+  }
 }

@@ -161,6 +161,7 @@ class _FilterState extends BaseState<Filter> {
     filterBloc.add(GetCafeteriaFilters(
       startDate: widget.dateRange.startDateApi,
       endDate: widget.dateRange.endDateApi,
+      scoreDates: widget.screen == Screen.scorecards,
     ));
   }
 

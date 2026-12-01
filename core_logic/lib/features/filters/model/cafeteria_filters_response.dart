@@ -64,6 +64,22 @@ class CafeteriaFiltersResponse {
     );
   }
 
+  /// The same response offering [dateFilters] as its date ranges.
+  CafeteriaFiltersResponse withDateFilters(DateFilters dateFilters) =>
+      CafeteriaFiltersResponse(
+        data: data,
+        cityNames: cityNames,
+        companyNames: companyNames,
+        locationNames: locationNames,
+        vendorNames: vendorNames,
+        orderTypeFilters: orderTypeFilters,
+        lastSyncedAt: lastSyncedAt,
+        nextSyncAt: nextSyncAt,
+        appliedDateFilter: appliedDateFilter,
+        dateFilters: dateFilters,
+        cacheData: cacheData,
+      );
+
   Map<String, dynamic> toJson() {
     return {
       'data': {

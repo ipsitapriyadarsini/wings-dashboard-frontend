@@ -1,3 +1,5 @@
+import '../api/scorecard_api.dart';
+
 sealed class ScorecardEvent {
   const ScorecardEvent();
 }
@@ -13,10 +15,13 @@ class LoadScorecards extends ScorecardEvent {
   /// Applies to the cafeteria scorecards only.
   final String dateFilter;
 
+  final ScorecardScope scope;
+
   const LoadScorecards({
     required this.siteManagers,
     required this.page,
     required this.limit,
     required this.dateFilter,
+    this.scope = const ScorecardScope(),
   });
 }

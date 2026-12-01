@@ -3,6 +3,7 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
+import '../screen/filter_home_screen/model/models.dart';
 import '../screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../utils/feature_images.dart';
 import 'filter_header_chip.dart';
@@ -19,6 +20,10 @@ class FilterHeader extends StatelessWidget {
   /// Space around the chips; defaults to each variant's own padding.
   final EdgeInsetsGeometry? padding;
 
+  /// When given, a chip shows how many of its options are picked, e.g.
+  /// "City (3)". Without it, and while everything is picked, it shows "All".
+  final SelectedFilter? selectedFilter;
+
   const FilterHeader({
     super.key,
     required this.dateLabel,
@@ -26,15 +31,29 @@ class FilterHeader extends StatelessWidget {
     this.scrollable = false,
     this.showVendor = false,
     this.padding,
+    this.selectedFilter,
   });
 
   VoidCallback? _tap(ListType? type) =>
       onOpenFilter == null ? null : () => onOpenFilter!(type);
 
+  /// How many options of [type] are picked, or "All".
+  String _countLabel(StringManager strings, ListType type) {
+    final all = strings.getText(key: 'all');
+    final filter = selectedFilter;
+    if (filter == null || filter.isAllSelected(type)) return all;
+
+    // A String key is the list's own "Select All" row, not an option.
+    final picked = filter.optionsSelected[type]?.entries
+            .where((entry) => entry.value && entry.key is! String)
+            .length ??
+        0;
+    return picked == 0 ? all : '$picked';
+  }
+
   @override
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
-    final all = strings.getText(key: 'all');
 
     FilterHeaderChip chip(String iconPath, String label, ListType? type) =>
         FilterHeaderChip(
@@ -44,29 +63,19 @@ class FilterHeader extends StatelessWidget {
           compact: scrollable,
         );
 
+    FilterHeaderChip listChip(String iconPath, String nameKey, ListType type) =>
+        chip(
+          iconPath,
+          '${strings.getText(key: nameKey)} (${_countLabel(strings, type)})',
+          type,
+        );
+
     final chips = [
       chip(FeatureImages.attendanceActive, dateLabel, null),
-      chip(
-        FeatureImages.location,
-        '${strings.getText(key: 'city')} ($all)',
-        ListType.city,
-      ),
-      chip(
-        FeatureImages.company,
-        '${strings.getText(key: 'company')} ($all)',
-        ListType.company,
-      ),
-      chip(
-        FeatureImages.cafeteria,
-        '${strings.getText(key: 'cafeteria')} ($all)',
-        ListType.cafe,
-      ),
-      if (showVendor)
-        chip(
-          FeatureImages.vendor,
-          '${strings.getText(key: 'vendor')} ($all)',
-          ListType.vendor,
-        ),
+      listChip(FeatureImages.location, 'city', ListType.city),
+      listChip(FeatureImages.company, 'company', ListType.company),
+      listChip(FeatureImages.cafeteria, 'cafeteria', ListType.cafe),
+      if (showVendor) listChip(FeatureImages.vendor, 'vendor', ListType.vendor),
     ];
 
     if (scrollable) {

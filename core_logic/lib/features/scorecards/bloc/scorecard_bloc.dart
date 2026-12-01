@@ -18,11 +18,15 @@ class ScorecardBloc extends Bloc<ScorecardEvent, ScorecardState> {
     emit(const ScorecardLoading());
     final page = event.siteManagers
         ? await ScorecardApi.fetchSiteManagers(
-            page: event.page, limit: event.limit)
+            page: event.page,
+            limit: event.limit,
+            scope: event.scope,
+          )
         : await ScorecardApi.fetchCafeterias(
             dateFilter: event.dateFilter,
             page: event.page,
             limit: event.limit,
+            scope: event.scope,
           );
     if (page == null) {
       emit(const ScorecardError());

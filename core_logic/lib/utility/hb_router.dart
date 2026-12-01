@@ -82,6 +82,10 @@ enum AppRoutes implements RouteBase {
   String get pageTitle => this == AppRoutes.dashboard
       ? inject<StringManager>().getText(key: 'welcome_to_wings_dashboard')
       : title;
+
+  /// Whether the page draws its own title row on web, to put its controls on
+  /// the same row as the title. The web shell then leaves the title out.
+  bool get drawsOwnTitle => this == AppRoutes.scorecards;
 }
 
 class HBRouter {
@@ -131,9 +135,9 @@ class HBRouter {
             GoRoute(
               name: AppRoutes.attendance.name,
               path: AppRoutes.attendance.fullPath,
-              pageBuilder: (context, state) => 
-              _page(state, const AttendanceScreen()),
-              ),
+              pageBuilder: (context, state) =>
+                  _page(state, const AttendanceScreen()),
+            ),
             GoRoute(
               name: AppRoutes.checklist.name,
               path: AppRoutes.checklist.fullPath,
