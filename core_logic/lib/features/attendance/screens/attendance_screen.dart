@@ -1,31 +1,32 @@
 import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
+import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
+import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
-import 'package:core_logic/features/attendance/bloc/attendance_event.dart';
-import 'package:core_logic/features/attendance/bloc/attendance_state.dart';
-import 'package:core_logic/features/attendance/model/attendance_summary_model.dart';
-import 'package:core_logic/features/attendance/model/attendance_summary_request_params.dart';
-import 'package:core_logic/features/attendance/repository/attendance_repository.dart';
-import 'package:core_logic/features/attendance/shared/widgets/summary_cards.dart';
-import 'package:core_logic/features/attendance/widgets/attendance_display_widget.dart';
-import 'package:core_logic/features/filters/model/filter_date_range.dart';
-import 'package:core_logic/features/filters/screen/filter_home_screen/model/enums.dart'
-    as filter_enums;
-import 'package:core_logic/features/filters/screen/filter_home_screen/model/models.dart';
-import 'package:core_logic/features/filters/screen/multi_selection_filter/model/list_data_types.dart';
-import 'package:core_logic/features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
-import 'package:core_logic/features/filters/utils/filter_launcher.dart';
-import 'package:core_logic/features/filters/utils/filter_presets.dart';
-import 'package:core_logic/features/filters/widgets/filter_header.dart';
-import 'package:core_logic/features/utils/app_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../filters/model/filter_date_range.dart';
+import '../../filters/screen/filter_home_screen/model/enums.dart'
+    as filter_enums;
+import '../../filters/screen/filter_home_screen/model/models.dart';
+import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/filter_launcher.dart';
+import '../../filters/utils/filter_presets.dart';
+import '../../filters/widgets/filter_header.dart';
+import '../../utils/app_utils.dart';
 import '../bloc/attendance_bloc.dart';
+import '../bloc/attendance_event.dart';
+import '../bloc/attendance_state.dart';
+import '../model/attendance_summary_model.dart';
+import '../model/attendance_summary_request_params.dart';
+import '../repository/attendance_repository.dart';
+import '../shared/widgets/summary_cards.dart';
+import '../widgets/attendance_display_widget.dart';
 
 class AttendanceScreen extends StatelessWidget {
   const AttendanceScreen({super.key});
@@ -37,7 +38,10 @@ class AttendanceScreen extends StatelessWidget {
         final bloc = AttendanceBloc(
           repository: AttendanceSummaryRepository(),
         )..add(FetchAttendanceSummary());
-        AttendanceDisplayWidget.fetchInitialRankings(bloc);
+        AttendanceDisplayWidget.fetchRankings(
+          bloc,
+          const AttendanceSummaryRequestParams(),
+        );
         return bloc;
       },
       child: const _AttendanceScreenContent(),
@@ -54,14 +58,13 @@ class _AttendanceScreenContent extends StatefulWidget {
 }
 
 class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
-  static const String _defaultDateFilter = 'last_month';
-
+  // No date range until the user picks one. The APIs then use yesterday,
+  // which is also what the date chip shows.
   SelectedFilter _selectedFilter = SelectedFilter(
     dateRangeSelected: [],
     optionsSelected: {},
     filterUpdatedByUser: false,
     responseObject: null,
-    selectedDateFilterKey: _defaultDateFilter,
   );
 
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
@@ -69,123 +72,125 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
   @override
   Widget build(BuildContext context) {
     final isWeb = AppUtils.isWebView(context);
-    final StringManager _strings = inject<StringManager>();
 
-    return BlocBuilder<AttendanceBloc, AttendanceState>(
-      builder: (context, state) {
-        return Column(
-          mainAxisAlignment: MainAxisAlignment.start,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              color: HBColors.whitePrimary,
-              padding: EdgeInsets.fromLTRB(
-                isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
-                isWeb ? Dimens.dimen_28 : Dimens.dimen_8,
-                isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
-                isWeb ? Dimens.dimen_28 : Dimens.dimen_12,
-              ),
-              child: FilterHeader(
-                dateLabel: _filterDateLabel,
-                // selectedFilter: _selectedFilter,
-                onOpenFilter: _openAttendanceFilter,
-                scrollable: true,
-              ),
-            ),
-            if (isWeb)
-              Padding(
-                padding: EdgeInsets.only(
-                  left: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
-                  right: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FilterHeader(
+          dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+          selectedFilter: _selectedFilter,
+          onOpenFilter: _openAttendanceFilter,
+          scrollable: !isWeb,
+          padding: isWeb
+              ? EdgeInsets.only(
+                  top: Dimens.dimen_24,
+                  bottom: Dimens.dimen_28,
+                )
+              : EdgeInsets.fromLTRB(
+                  Dimens.dimen_16,
+                  Dimens.dimen_8,
+                  Dimens.dimen_16,
+                  Dimens.dimen_12,
                 ),
-                child: Divider(
-                  color: HBColors.grayHigh,
-                  thickness: Dimens.dimen_1,
-                  height: Dimens.dimen_1,
-                ),
-              ),
-            Expanded(
-              child: SingleChildScrollView(
-                child: Container(
-                  color: isWeb
-                      ? HBColors.primaryBackground
-                      : HBColors.secondaryBackground,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: isWeb ? Dimens.dimen_64 : Dimens.dimen_8,
-                      vertical: isWeb ? Dimens.dimen_28 : Dimens.dimen_24,
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.start,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (state.summaryLoading && state.summary == null)
-                          Padding(
-                            padding: EdgeInsets.all(Dimens.dimen_24),
-                            child: ProgressLoader.getFullScreenLoader(),
-                          )
-                        else if (state.summaryFailure != null &&
-                            state.summary == null)
-                          Padding(
-                            padding: EdgeInsets.all(Dimens.dimen_24),
-                            child: HBTextView(
-                              data: _strings.getText(
-                                  key: 'Failed to load attendance summary'),
-                              style: TextStyles.getSubHeadingS1Style(),
-                              textColor: HBColors.blackMedium,
-                            ),
-                          )
-                        else ...[
-                          if (state.summary != null)
-                            SummaryCardsWidget(
-                              items: _summaryItems(state.summary!),
-                            ),
-                          AttendanceDisplayWidget(
-                            state: state,
-                            selectedFilter: _selectedFilter,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+        ),
+        Separator(
+          separatorType: SeparatorType.single,
+          separatorColor:
+              isWeb ? HBColors.grayHigh : HBColors.purpleAccentPrimary,
+        ),
+        Expanded(
+          child: BlocBuilder<AttendanceBloc, AttendanceState>(
+            builder: (context, state) {
+              final scroll = SingleChildScrollView(
+                padding: isWeb
+                    ? EdgeInsets.only(
+                        top: Dimens.dimen_28,
+                        bottom: Dimens.dimen_200,
+                      )
+                    : EdgeInsets.fromLTRB(
+                        Dimens.dimen_8,
+                        Dimens.dimen_24,
+                        Dimens.dimen_8,
+                        Dimens.dimen_24,
+                      ),
+                child: _buildContent(state, compact: !isWeb),
+              );
+              return isWeb
+                  ? scroll
+                  : ColoredBox(
+                      color: HBColors.secondaryBackground,
+                      child: scroll,
+                    );
+            },
+          ),
+        ),
+      ],
     );
   }
 
-  String get _filterDateLabel {
-    return FilterLauncher.dateRangeLabel(_selectedFilter);
+  Widget _buildContent(AttendanceState state, {required bool compact}) {
+    final summary = state.summary;
+
+    if (summary == null && state.summaryLoading) {
+      return Padding(
+        padding: EdgeInsets.all(Dimens.dimen_24),
+        child: ProgressLoader.getFullScreenLoader(),
+      );
+    }
+    if (summary == null && state.summaryFailure != null) {
+      return Padding(
+        padding: EdgeInsets.all(Dimens.dimen_24),
+        child: HBTextView(
+          data: inject<StringManager>().getText(key: 'something_went_wrong'),
+          style: TextStyles.getSubHeadingS1Style(),
+          textColor: HBColors.blackMedium,
+          textAlignment: TextAlign.center,
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (summary != null)
+          SummaryCardsWidget(
+            items: _summaryItems(summary),
+            compact: compact,
+          ),
+        AttendanceDisplayWidget(
+          state: state,
+          selectedFilter: _selectedFilter,
+          compact: compact,
+        ),
+      ],
+    );
   }
 
   List<SummaryCardItem> _summaryItems(AttendanceSummaryModel summary) {
+    String label(String key, String fallback) =>
+        summary.labels[key]?.toString() ?? fallback;
+
     return [
       SummaryCardItem(
-        title: summary.labels['total_rosters']?.toString() ?? 'No. of Rosters',
-        value: summary.totalRosters.toString(),
+        title: label('total_rosters', 'No. of Rosters'),
+        value: '${summary.totalRosters}',
       ),
-      SummaryCardItem(
-        title:
-            summary.labels['sm_attendance_pct']?.toString() ?? 'SM Attendance',
-        value: '${summary.smAttendancePct.toStringAsFixed(2)}%',
+      SummaryCardItem.percent(
+        title: label('sm_attendance_pct', 'SM Attendance'),
+        value: summary.smAttendancePct,
       ),
-      SummaryCardItem(
-        title: summary.labels['punctuality_pct']?.toString() ?? 'Punctuality',
-        value: '${summary.punctualityPct.toStringAsFixed(2)}%',
+      SummaryCardItem.percent(
+        title: label('punctuality_pct', 'Punctuality'),
+        value: summary.punctualityPct,
       ),
-      SummaryCardItem(
-        title: summary.labels['no_show_pct']?.toString() ?? 'No Show',
-        value: '${summary.noShowPct.toStringAsFixed(2)}%',
+      SummaryCardItem.percent(
+        title: label('no_show_pct', 'No Show'),
+        value: summary.noShowPct,
       ),
     ];
   }
 
-  Future<void> _openAttendanceFilter([
-    ListType? initialType,
-  ]) async {
+  Future<void> _openAttendanceFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
       filters: FilterPresets.dateAndLocation(),
@@ -199,47 +204,9 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
 
     setState(() => _selectedFilter = updated);
 
-    context.read<AttendanceBloc>().add(
-          FetchAttendanceSummary(
-            params: _requestParams(updated),
-          ),
-        );
-
-    AttendanceDisplayWidget.fetchRankings(context, updated);
-  }
-
-  AttendanceSummaryRequestParams _requestParams(
-    SelectedFilter filter,
-  ) {
-    final selected = filter.optionsSelected;
-
-    return AttendanceSummaryRequestParams(
-      dateFilter: filter.selectedDateFilterKey ?? _defaultDateFilter,
-      cityIds: _selectedIds<CityForFilter>(
-        selected[ListType.city],
-        (city) => city.id,
-      ),
-      companyIds: _selectedIds<CompanyForFilter>(
-        selected[ListType.company],
-        (company) => company.id,
-      ),
-      locationIds: _selectedIds<LocationForFilter>(
-        selected[ListType.cafe],
-        (location) => location.id,
-      ),
-    );
-  }
-
-  List<String> _selectedIds<T>(
-    Map<Object, bool>? options,
-    String Function(T value) idOf,
-  ) {
-    return options?.entries
-            .where((entry) => entry.value)
-            .map((entry) => entry.key)
-            .whereType<T>()
-            .map(idOf)
-            .toList() ??
-        const [];
+    final bloc = context.read<AttendanceBloc>();
+    final filters = AttendanceSummaryRequestParams.fromFilter(updated);
+    bloc.add(FetchAttendanceSummary(params: filters));
+    AttendanceDisplayWidget.fetchRankings(bloc, filters);
   }
 }

@@ -7,9 +7,10 @@ class AttendanceSummaryModel extends Equatable {
   final int totalRosters;
   final int presentRosters;
 
-  final double smAttendancePct;
-  final double punctualityPct;
-  final double noShowPct;
+  /// Null when the period has no rosters to work the percentage out of.
+  final double? smAttendancePct;
+  final double? punctualityPct;
+  final double? noShowPct;
 
   final Map<String, dynamic> labels;
 
@@ -35,9 +36,9 @@ class AttendanceSummaryModel extends Equatable {
       endDate: period['end']?.toString() ?? '',
       totalRosters: (data['total_rosters'] as num?)?.toInt() ?? 0,
       presentRosters: (data['present_rosters'] as num?)?.toInt() ?? 0,
-      smAttendancePct: (data['sm_attendance_pct'] as num?)?.toDouble() ?? 0,
-      punctualityPct: (data['punctuality_pct'] as num?)?.toDouble() ?? 0,
-      noShowPct: (data['no_show_pct'] as num?)?.toDouble() ?? 0,
+      smAttendancePct: (data['sm_attendance_pct'] as num?)?.toDouble(),
+      punctualityPct: (data['punctuality_pct'] as num?)?.toDouble(),
+      noShowPct: (data['no_show_pct'] as num?)?.toDouble(),
       labels: Map<String, dynamic>.from(data['labels'] ?? {}),
     );
   }

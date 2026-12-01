@@ -83,6 +83,7 @@
   "top_10": "Top 10",
   "bottom_10": "Bottom 10",
   "cafeteria_name": "Cafeteria Name",
+  "name": "Name",
   "num_checklist": "# Checklist",
   "fill_rate": "Fill Rate",
   "compliance_by_bucket": "Compliance by bucket",

@@ -1,6 +1,5 @@
 import 'package:core_flutter/core/ds_widgets/button/buttonTypeEnum/hb_button_type.dart';
 import 'package:core_flutter/core/ds_widgets/button/widget/hb_button.dart';
-import 'package:core_flutter/core/ds_widgets/gesture_detector/hb_gesture_detector.dart';
 import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
 import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
@@ -14,16 +13,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../base_widget/page_title.dart';
+import '../../../base_widget/pill_tabs.dart';
 import '../../../utility/hb_router.dart';
 import '../../dashboard/widgets/table_pagination.dart';
 import '../../filters/model/filter_date_range.dart';
 import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
-import '../../filters/screen/multi_selection_filter/model/list_data_types.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
+import '../../filters/utils/selected_filter_ids.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
 import '../api/scorecard_api.dart';
@@ -83,24 +83,11 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
         limit: _pageSize,
         dateFilter: _selectedFilter.selectedDateFilterKey ?? _defaultDateFilter,
         scope: ScorecardScope(
-          cityIds: _pickedIds<CityForFilter>(ListType.city, (c) => c.id),
-          companyIds:
-              _pickedIds<CompanyForFilter>(ListType.company, (c) => c.id),
-          locationIds:
-              _pickedIds<LocationForFilter>(ListType.cafe, (l) => l.id),
+          cityIds: _selectedFilter.cityIds,
+          companyIds: _selectedFilter.companyIds,
+          locationIds: _selectedFilter.locationIds,
         ),
       ));
-
-  /// Ids of the picked options of [type]. Empty, meaning no restriction, while
-  /// the whole list is picked.
-  List<String> _pickedIds<T>(ListType type, String Function(T option) idOf) {
-    if (_selectedFilter.isAllSelected(type)) return const [];
-    final options = _selectedFilter.optionsSelected[type] ?? const {};
-    return [
-      for (final entry in options.entries)
-        if (entry.value && entry.key is T) idOf(entry.key as T),
-    ];
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -234,62 +221,20 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
   /// The Cafeteria / SM switch. [expand] splits the full width between the
   /// two tabs, for a phone.
   Widget _tabs(StringManager strings, {required bool expand}) {
-    Widget tab(String key, bool sm) {
-      final selected = _smTab == sm;
-      final button = HbGestureDetector(
-        onTap: () {
-          if (_smTab == sm) return;
-          setState(() {
-            _smTab = sm;
-            _page = 1;
-          });
-          _load();
-        },
-        child: Container(
-          alignment: Alignment.center,
-          padding: EdgeInsets.symmetric(
-            horizontal: Dimens.dimen_10,
-            vertical: Dimens.dimen_6,
-          ),
-          decoration: BoxDecoration(
-            color: selected ? HBColors.purpleSecondary : null,
-            border: selected
-                ? Border.all(
-                    color: HBColors.purplePrimary,
-                    width: Dimens.dimen_0_5,
-                  )
-                : null,
-            borderRadius: BorderRadius.circular(Dimens.dimen_24),
-          ),
-          child: HBTextView(
-            data: strings.getText(key: key),
-            style: selected
-                ? TextStyles.getBodyB1Style()
-                : TextStyles.getBodyB2Style(),
-            textColor: selected ? HBColors.purplePrimary : HBColors.blackLow,
-            maxLines: 1,
-            textOverflow: TextOverflow.ellipsis,
-          ),
-        ),
-      );
-      return expand ? Expanded(child: button) : button;
-    }
-
-    return Container(
-      padding: EdgeInsets.all(Dimens.dimen_4),
-      decoration: BoxDecoration(
-        color: HBColors.secondaryBackground,
-        border: Border.all(color: HBColors.grayHigh),
-        borderRadius: BorderRadius.circular(Dimens.dimen_24),
-      ),
-      child: Row(
-        mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
-        children: [
-          tab('cafeteria_scorecard', false),
-          SizedBox(width: Dimens.dimen_2),
-          tab('sm_scorecard', true),
-        ],
-      ),
+    return PillTabs<bool>(
+      tabs: {
+        false: strings.getText(key: 'cafeteria_scorecard'),
+        true: strings.getText(key: 'sm_scorecard'),
+      },
+      selected: _smTab,
+      expand: expand,
+      onSelected: (sm) {
+        setState(() {
+          _smTab = sm;
+          _page = 1;
+        });
+        _load();
+      },
     );
   }
 
