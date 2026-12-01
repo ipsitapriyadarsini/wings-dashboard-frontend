@@ -28,9 +28,6 @@ class ScorecardBloc extends Bloc<ScorecardEvent, ScorecardState> {
       emit(const ScorecardError());
       return;
     }
-    // TODO: remove the dummy fallback once the APIs return real rows.
-    emit(ScorecardLoaded(page.items.isEmpty
-        ? page.withDummyRows(siteManagers: event.siteManagers)
-        : page));
+    emit(ScorecardLoaded(page));
   }
 }

@@ -67,18 +67,4 @@ class SmDetails {
         fillRate: ScorePart.parse(checklist['fill_rate'], 25),
         quality: ScorePart.parse(checklist['quality_score'], 25),
       );
-
-  // TODO: remove with the dummy rows once the API returns real ones.
-  static const SmDetails dummy = SmDetails(
-    attendance: ScorePart(41, 50),
-    attendanceScore: ScorePart(20, 25),
-    punctuality: ScorePart(20, 25),
-    markedIn: ScorePart(12, 25),
-    markedOut: ScorePart(12, 25),
-    atSiteIn: ScorePart(12, 25),
-    atSiteOut: ScorePart(12, 25),
-    checklist: ScorePart(41, 50),
-    fillRate: ScorePart(20, 25),
-    quality: ScorePart(20, 25),
-  );
 }

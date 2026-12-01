@@ -18,16 +18,6 @@ class ScorecardTrendPoint {
           ),
     ];
   }
-
-  // TODO: shown for rows without a `trend`; remove once every row has one.
-  static const List<ScorecardTrendPoint> dummy = [
-    ScorecardTrendPoint(label: "Jan'26", score: 81),
-    ScorecardTrendPoint(label: "Feb'26", score: 55),
-    ScorecardTrendPoint(label: "Mar'26", score: 67),
-    ScorecardTrendPoint(label: "Apr'26", score: 29),
-    ScorecardTrendPoint(label: "May'26", score: 42),
-    ScorecardTrendPoint(label: "Jun'26", score: 71),
-  ];
 }
 
 /// One row of `cafe_scorecards` (a cafeteria) or `sm_scorecards` (a site
@@ -76,7 +66,7 @@ class Scorecard {
     required this.totalQuestions,
     required this.checklistsMapped,
     required this.checklistsFilled,
-    this.trend = ScorecardTrendPoint.dummy,
+    this.trend = const [],
     this.noScoreMessage = '',
     this.details = const SmDetails(),
   });
@@ -104,9 +94,8 @@ class Scorecard {
       totalQuestions: _num(nested(checklist, 'total_questions')).toInt(),
       checklistsMapped: _num(nested(checklist, 'checklists_mapped')).toInt(),
       checklistsFilled: _num(nested(checklist, 'checklists_filled')).toInt(),
-      trend: j.containsKey('trend')
-          ? ScorecardTrendPoint.listFrom(j['trend'])
-          : ScorecardTrendPoint.dummy,
+      // No `trend` gives an empty list, and the cards then hide the chart.
+      trend: ScorecardTrendPoint.listFrom(j['trend']),
       noScoreMessage: '${j['no_score_message'] ?? ''}',
       details: SmDetails.fromJson(attendance, checklist),
     );
@@ -125,6 +114,10 @@ class ScorecardPage {
   /// Display names for the row keys, e.g. `present_rosters` -> "Rosters Present".
   final Map<String, String> labels;
 
+  /// Why there are no rows, e.g. "Cafeteria Score not available. Please
+  /// update the filters and try again"; empty when the API sends none.
+  final String noScoreMessage;
+
   const ScorecardPage({
     required this.items,
     required this.total,
@@ -133,42 +126,8 @@ class ScorecardPage {
     required this.lastUpdatedOn,
     required this.nextUpdateOn,
     required this.labels,
+    this.noScoreMessage = '',
   });
-
-  // TODO: remove once the APIs return real rows. Dummy data shown while `rows`
-  // is empty, keeping the API's own dates and labels.
-  ScorecardPage withDummyRows({required bool siteManagers}) => ScorecardPage(
-        items: [
-          for (var i = 0; i < 3; i++)
-            Scorecard(
-              userId: '${1001 + i}',
-              details: SmDetails.dummy,
-              name: siteManagers
-                  ? ['sm01', 'sm02', 'sm03'][i]
-                  : ['Marathahalli', 'Whitefield', 'Koramangala'][i],
-              company: siteManagers ? '' : 'Zerospace',
-              city: siteManagers ? '' : 'Bangalore',
-              areaManager: 'Ritik Roi',
-              grade: ['A+', 'A', 'B'][i],
-              score: [91, 82, 67][i].toDouble(),
-              earned: [91, 82, 67][i].toDouble(),
-              max: 100,
-              percent: [91, 82, 67][i].toDouble(),
-              weeks: 26,
-              totalRosters: siteManagers ? 24 : 120,
-              presentRosters: siteManagers ? 20 : [114, 105, 88][i],
-              totalQuestions: siteManagers ? 240 : 480,
-              checklistsMapped: siteManagers ? 20 : 60,
-              checklistsFilled: siteManagers ? 20 : [55, 48, 37][i],
-            ),
-        ],
-        total: 25,
-        inScope: inScope,
-        scored: scored,
-        lastUpdatedOn: lastUpdatedOn,
-        nextUpdateOn: nextUpdateOn,
-        labels: labels,
-      );
 
   String label(String key, String fallback) {
     final v = labels[key];
@@ -194,6 +153,7 @@ class ScorecardPage {
       labels: {
         for (final e in _map(data['labels']).entries) e.key: '${e.value}',
       },
+      noScoreMessage: '${data['no_score_message'] ?? ''}'.trim(),
     );
   }
 }

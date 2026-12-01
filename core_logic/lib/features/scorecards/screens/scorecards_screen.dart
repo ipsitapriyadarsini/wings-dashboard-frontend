@@ -141,6 +141,7 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (data.items.isEmpty) _buildEmpty(data.noScoreMessage),
           for (final card in data.items) ...[
             if (_smTab)
               SmScorecardCard(
@@ -149,23 +150,25 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
               ScorecardCard(card: card, page: data, compact: !isWeb),
             SizedBox(height: Dimens.dimen_24),
           ],
-          TablePagination(
-            currentPage: _page,
-            totalPages: (data.total / _pageSize).ceil().clamp(1, 1 << 30),
-            pageSize: _pageSize,
-            pageSizeOptions: _pageSizes,
-            onPageChanged: (p) {
-              setState(() => _page = p);
-              _load();
-            },
-            onPageSizeChanged: (size) {
-              setState(() {
-                _pageSize = size;
-                _page = 1;
-              });
-              _load();
-            },
-          ),
+          // Kept on an empty page past the first, so the user can go back.
+          if (data.items.isNotEmpty || _page > 1)
+            TablePagination(
+              currentPage: _page,
+              totalPages: (data.total / _pageSize).ceil().clamp(1, 1 << 30),
+              pageSize: _pageSize,
+              pageSizeOptions: _pageSizes,
+              onPageChanged: (p) {
+                setState(() => _page = p);
+                _load();
+              },
+              onPageSizeChanged: (size) {
+                setState(() {
+                  _pageSize = size;
+                  _page = 1;
+                });
+                _load();
+              },
+            ),
         ],
       ),
     );
@@ -239,6 +242,23 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
       });
       _load();
     }
+  }
+
+  /// No rows: the API's own reason when it sends one, else "No data available".
+  Widget _buildEmpty(String message) {
+    return Padding(
+      padding: EdgeInsets.all(Dimens.dimen_24),
+      child: Center(
+        child: HBTextView(
+          data: message.isNotEmpty
+              ? message
+              : inject<StringManager>().getText(key: 'no_data'),
+          style: TextStyles.getBodyB3Style(),
+          textColor: HBColors.blackLow,
+          textAlignment: TextAlign.center,
+        ),
+      ),
+    );
   }
 
   Widget _buildError() {

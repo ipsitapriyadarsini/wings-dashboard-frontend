@@ -49,9 +49,8 @@ class MobileDashboardView extends StatefulWidget {
 class _MobileDashboardViewState extends State<MobileDashboardView> {
   static const int _pageSize = 10;
 
-  // Placeholders until the API provides the score's grade and next update.
+  // Placeholder until the API provides the score's grade.
   static const String _grade = 'A+';
-  static const String _nextUpdateTime = '02:00 PM';
 
   final ScrollController _scrollController = ScrollController();
   late final PaginatedLoader<InsightItem> _insights;
@@ -125,10 +124,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
           ScoreTrendCard(
             title: strings.getText(key: 'sm_score'),
             grade: _grade,
-            subtitle: strings.getText(
-              key: 'score_next_update_at',
-              params: [_nextUpdateTime],
-            ),
+            // No subtitle: the card shows the API's next update date.
             trend: summary.trend,
             fillWidth: true,
           ),
