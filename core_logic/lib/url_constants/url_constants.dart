@@ -9,12 +9,8 @@ import '../features/utils/platform_specific_import/platform_admin_session.dart';
 /// call the API on that same domain (CloudFront sends `/api/*` to the backend)
 /// with the admin app's login and headers, read from local storage.
 ///
-/// Local (debug) runs have no admin login, so they call RC and need a token:
-///
-///     flutter run -d chrome --dart-define=WINGS_DEV_ACCESS_TOKEN=<RC token>
-///
-/// Optional: `WINGS_API_BASE_URL` to call another host. The dev token is
-/// ignored in release builds. Never commit tokens.
+/// Debug runs and the native module have no admin domain, so they call RC.
+/// Pass `--dart-define=WINGS_API_BASE_URL=...` to call another host.
 class ApiConfig {
   const ApiConfig._();
 
@@ -23,8 +19,6 @@ class ApiConfig {
 
   static const String _baseUrlOverride =
       String.fromEnvironment('WINGS_API_BASE_URL');
-  static const String _devAccessToken =
-      String.fromEnvironment('WINGS_DEV_ACCESS_TOKEN');
 
   static String _baseUrl = _rcBaseUrl;
   static String? _accessToken;
@@ -40,7 +34,7 @@ class ApiConfig {
     required String hostBaseUrl,
   }) {
     _baseUrl = _pickBaseUrl(hostBaseUrl);
-    _accessToken = session.accessToken ?? _devOnly(_devAccessToken);
+    _accessToken = session.accessToken;
 
     // Same headers hb-admin's TokenInterceptor sends on /api calls.
     _headers = {
@@ -61,9 +55,6 @@ class ApiConfig {
     if (kReleaseMode && hostBaseUrl.isNotEmpty) return hostBaseUrl;
     return _rcBaseUrl;
   }
-
-  static String? _devOnly(String token) =>
-      !kReleaseMode && token.isNotEmpty ? token : null;
 }
 
 /// API endpoint paths (appended to [ApiConfig.baseUrl]). No leading slash.

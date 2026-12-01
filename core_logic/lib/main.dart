@@ -28,12 +28,8 @@ Future<void> entry() async {
     session: session,
     hostBaseUrl: currentHostBaseUrl(),
   );
-  if (ApiConfig.accessToken == null) {
-    // Not logged in to the admin app on this domain.
-    if (redirectToAdminLogin()) return;
-    debugPrint('Wings Dashboard: no admin login found. For local runs pass '
-        '--dart-define=WINGS_DEV_ACCESS_TOKEN=<RC token>.');
-  }
+  // Not logged in to the admin app on this domain.
+  if (ApiConfig.accessToken == null && redirectToAdminLogin()) return;
 
   await setupNetworkInjection(
     baseUrl: ApiConfig.baseUrl,
