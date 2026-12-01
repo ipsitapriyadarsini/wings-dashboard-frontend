@@ -35,12 +35,8 @@ class ScorecardApi {
     String path,
     Map<String, dynamic> body,
   ) async {
-    final result = await NetworkManager.getInstance().requestExternalUrl(
-      ScorecardApiConfig.baseUrl + path,
-      RequestMethod.post,
-      headers: ScorecardApiConfig.headers,
-      data: body,
-    );
+    final result = await NetworkManager.getInstance()
+        .request(path, RequestMethod.post, data: body);
     return result.fold(
       (_) => null,
       (res) {

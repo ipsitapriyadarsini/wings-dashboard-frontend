@@ -13,9 +13,8 @@ import '../features/utils/platform_specific_import/platform_admin_session.dart';
 ///
 ///     flutter run -d chrome --dart-define=WINGS_DEV_ACCESS_TOKEN=<RC token>
 ///
-/// Optional: `WINGS_API_BASE_URL` to call another host, and
-/// `WINGS_DEV_SCORECARD_ACCESS_TOKEN` if the scorecards API needs its own
-/// token. Dev tokens are ignored in release builds. Never commit tokens.
+/// Optional: `WINGS_API_BASE_URL` to call another host. The dev token is
+/// ignored in release builds. Never commit tokens.
 class ApiConfig {
   const ApiConfig._();
 
@@ -67,32 +66,6 @@ class ApiConfig {
       !kReleaseMode && token.isNotEmpty ? token : null;
 }
 
-/// The scorecards API, which lives on a different host than
-/// [ApiConfig.baseUrl]. It is called with the admin login token.
-///
-/// TODO(backend): confirm this API accepts the admin login token and allows
-/// calls from the admin domains (CORS). Set the host per environment with
-/// `--dart-define=WINGS_SCORECARD_API_BASE_URL=...`.
-class ScorecardApiConfig {
-  const ScorecardApiConfig._();
-
-  static const String baseUrl = String.fromEnvironment(
-    'WINGS_SCORECARD_API_BASE_URL',
-    defaultValue: 'https://rest.rc.stagehungerbox.com/',
-  );
-
-  static const String _devAccessToken =
-      String.fromEnvironment('WINGS_DEV_SCORECARD_ACCESS_TOKEN');
-
-  static Map<String, dynamic> get headers {
-    final token = ApiConfig._devOnly(_devAccessToken) ?? ApiConfig.accessToken;
-    return {
-      if (token != null) 'Authorization': 'Bearer $token',
-      'Content-Type': 'application/json',
-    };
-  }
-}
-
 /// API endpoint paths (appended to [ApiConfig.baseUrl]). No leading slash.
 class URLConstants {
   const URLConstants._();
@@ -122,7 +95,6 @@ class URLConstants {
   static const String wingsRatingRankings = 'api/v3/wings/rating_rankings';
   static const String wingsRatingIssues = 'api/v3/wings/rating_issues';
 
-  /// Both are appended to [ScorecardApiConfig.baseUrl].
   static const String wingsCafeScorecards = 'api/v3/wings/cafe_scorecards';
   static const String wingsSmScorecards = 'api/v3/wings/sm_scorecards';
   static const String attendanceSummary = 'api/v3/wings/attendance_summary';
