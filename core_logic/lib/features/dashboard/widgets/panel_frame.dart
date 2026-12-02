@@ -10,6 +10,9 @@ class PanelFrame extends StatelessWidget {
   final bool showBorder;
   final Color innerBorderColor;
   final double? innerHeight;
+
+  /// Corner radius of the white card; defaults to 12.
+  final double? innerRadius;
   final Widget child;
 
   const PanelFrame({
@@ -20,6 +23,7 @@ class PanelFrame extends StatelessWidget {
     this.showBorder = true,
     this.innerBorderColor = HBColors.grayHigh,
     this.innerHeight,
+    this.innerRadius,
   });
 
   @override
@@ -37,7 +41,7 @@ class PanelFrame extends StatelessWidget {
         decoration: BoxDecoration(
           color: HBColors.whitePrimary,
           border: Border.all(color: innerBorderColor),
-          borderRadius: BorderRadius.circular(Dimens.dimen_12),
+          borderRadius: BorderRadius.circular(innerRadius ?? Dimens.dimen_12),
         ),
         clipBehavior: Clip.antiAlias,
         child: child,

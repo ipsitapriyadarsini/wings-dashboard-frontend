@@ -33,8 +33,6 @@ class ChecklistBreakdownCard extends StatefulWidget {
 class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
   static const Color _partialColor = HBColors.yellowPrimary;
 
-  /// Vertical room above and below the donut for the labels.
-  static const double _verticalPad = 32;
 
   int _touchedIndex = -1;
 
@@ -51,9 +49,14 @@ class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
       _Slice(strings.getText(key: 'not_filled'), breakdown.notFilled,
           HBColors.redPrimary),
     ];
-    final size = Dimens.getAdjustedDimen(widget.compact ? 200 : 218);
-    final centerSpace = size * 0.13;
-    final segment = size * 0.21;
+    final compact = widget.compact;
+    // The donut's hole and ring; the chart box leaves room for a touched
+    // slice, which grows a little.
+    final centerSpace = Dimens.getAdjustedDimen(compact ? 26 : 44);
+    final segment = Dimens.getAdjustedDimen(compact ? 42 : 47);
+    final size = (centerSpace + segment * 1.1) * 2;
+    // Room above and below the donut for the labels.
+    final verticalPad = Dimens.getAdjustedDimen(compact ? 32 : 36);
 
     final shown = [
       for (final slice in slices)
@@ -69,7 +72,7 @@ class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
         children: [
           SizedBox(
             width: double.infinity,
-            height: size + _verticalPad * 2,
+            height: size + verticalPad * 2,
             child: Stack(
               children: [
                 Positioned.fill(
@@ -79,8 +82,12 @@ class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
                       sweeps: sweeps,
                       total: breakdown.total,
                       outerRadius: centerSpace + segment,
-                      countStyle: TextStyles.getBodyB6Style(),
-                      shareStyle: TextStyles.getBodyB6Style(),
+                      countStyle: compact
+                          ? TextStyles.getBodyB6Style()
+                          : TextStyles.getSubHeadingS2Style(),
+                      shareStyle: compact
+                          ? TextStyles.getBodyB5Style()
+                          : TextStyles.getBodyB1Style(),
                     ),
                   ),
                 ),
@@ -132,14 +139,16 @@ class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
                       children: [
                         HBTextView(
                           data: strings.getText(key: 'total'),
-                          style: TextStyles.getBodyB6Style(),
+                          style: compact
+                              ? TextStyles.getBodyB5Style()
+                              : TextStyles.getBodyB2Style(),
                           textColor: HBColors.blackHigh,
                         ),
                         HBTextView(
                           data: '${breakdown.total}',
-                          style: widget.compact
-                              ? TextStyles.getHeadingH3Style()
-                              : TextStyles.getHeadingH4Style(),
+                          style: compact
+                              ? TextStyles.getSubHeadingS2Style()
+                              : TextStyles.getDisplayD3Style(),
                           textColor: HBColors.blackHigh,
                         ),
                       ],
@@ -149,9 +158,9 @@ class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
               ],
             ),
           ),
-          SizedBox(height: Dimens.dimen_16),
+          SizedBox(height: compact ? Dimens.dimen_8 : Dimens.dimen_28),
           for (var i = 0; i < slices.length; i++) ...[
-            if (i > 0) SizedBox(height: Dimens.dimen_12),
+            if (i > 0) SizedBox(height: Dimens.dimen_4),
             _legendRow(slices[i]),
           ],
         ],
@@ -164,34 +173,58 @@ class _ChecklistBreakdownCardState extends State<ChecklistBreakdownCard> {
           math.max(slice.count.toDouble(), total * _minSweepFraction),
       ];
 
+  /// A colour dot and the slice's name, with its share and count at the
+  /// right: "Filled   36.4%  (27)".
   Widget _legendRow(_Slice slice) {
-    return Row(
-      children: [
-        Container(
-          width: Dimens.dimen_8,
-          height: Dimens.dimen_8,
-          decoration: BoxDecoration(color: slice.color, shape: BoxShape.circle),
-        ),
-        SizedBox(width: Dimens.dimen_8),
-        Expanded(
-          child: HBTextView(
-            data: slice.label,
-            style: TextStyles.getBodyB3Style(),
-            textColor: HBColors.blackHigh,
+    final shareStyle =
+        TextStyles.getBodyB2Style().copyWith(color: HBColors.blackHigh);
+    final countStyle =
+        TextStyles.getBodyB3Style().copyWith(color: HBColors.blackLow);
+
+    return Padding(
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.dimen_4,
+        vertical: widget.compact ? Dimens.dimen_2 : Dimens.dimen_4,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: Dimens.dimen_12,
+            height: Dimens.dimen_12,
+            child: Center(
+              child: Container(
+                width: Dimens.dimen_10,
+                height: Dimens.dimen_10,
+                decoration: BoxDecoration(
+                  color: slice.color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ),
           ),
-        ),
-        HBTextView(
-          data: _pct(breakdown.percentOf(slice.count)),
-          style: TextStyles.getBodyB3Style(),
-          textColor: HBColors.blackHigh,
-        ),
-        SizedBox(width: Dimens.dimen_4),
-        HBTextView(
-          data: '(${slice.count})',
-          style: TextStyles.getBodyB6Style(),
-          textColor: HBColors.blackLow,
-        ),
-      ],
+          SizedBox(width: Dimens.dimen_4),
+          Expanded(
+            child: HBTextView(
+              data: slice.label,
+              style: TextStyles.getBodyB2Style(),
+              textColor: HBColors.blackHigh,
+              maxLines: 1,
+              textOverflow: TextOverflow.ellipsis,
+            ),
+          ),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${_pct(breakdown.percentOf(slice.count))}  ',
+                  style: shareStyle,
+                ),
+                TextSpan(text: '(${slice.count})', style: countStyle),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -217,6 +250,7 @@ class _LabelPainter extends CustomPainter {
 
   static const double _stubLong = 40;
   static const double _stubShort = 14;
+  static const double _minStubShare = 0.4;
   static const double _tick = 14;
   static const double _textLineGap = 2;
   static const double _edgeMargin = 6;
@@ -259,7 +293,11 @@ class _LabelPainter extends CustomPainter {
       }
       placed.add((isRight: isRight, midDeg: midDeg));
       final anchor = center + dir * outerRadius;
-      final knee = center + dir * (outerRadius + (i.isEven ? _stubLong : _stubShort));
+      // A slice pointing straight up or down gets a shorter stub, so its
+      // label stays inside the room left above and below the donut.
+      final stub = (i.isEven ? _stubLong : _stubShort) *
+          math.max(dir.dx.abs(), _minStubShare);
+      final knee = center + dir * (outerRadius + stub);
 
       final countTp = _tp(
           '${slice.count}', countStyle.copyWith(color: HBColors.blackHigh));
