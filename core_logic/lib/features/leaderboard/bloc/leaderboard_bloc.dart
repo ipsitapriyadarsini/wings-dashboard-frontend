@@ -29,7 +29,7 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
         final data = leaderboardResponse.data;
 
         emit(
-          LeaderboardLoaded(data?.rows ?? [], labels: data?.labels),
+          LeaderboardLoaded(data?.rows ?? const <Rows>[],labels: data?.labels),
         );
       },
     );

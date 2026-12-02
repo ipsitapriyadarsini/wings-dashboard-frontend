@@ -23,7 +23,7 @@ class LeaderboardWebDisplayCardWidget extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           HBTextView(
-            data: leaderboardData.name ?? 'Site Manager',
+            data: leaderboardData.name ?? '-',
             style: TextStyles.getSubHeadingS2Style(),
             textColor: HBColors.purplePrimary,
           ),
@@ -48,7 +48,7 @@ class LeaderboardWebDisplayCardWidget extends StatelessWidget {
               ),
               SizedBox(width: Dimens.dimen_6),
               HBTextView(
-                data: leaderboardData.totalRosters?.toString() ?? '0',
+                data: leaderboardData.totalRosters?.toString() ?? '-',
                 style: TextStyles.getBodyB2Style(),
                 textColor: HBColors.blackHigh,
               ),

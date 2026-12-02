@@ -1,8 +1,11 @@
+
 import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
+import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
+import 'package:core_flutter/core/res/colors/hb_colors.dart';
+import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_bloc.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_event.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_state.dart';
-import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
 import 'package:core_logic/features/leaderboard/repo/leaderboard_repository.dart';
 import 'package:core_logic/features/leaderboard/widget/leaderboard_mobile_display_card_widget.dart';
 import 'package:core_logic/features/leaderboard/widget/leaderboard_rank.dart';
@@ -14,93 +17,122 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 class LeaderboardScreen extends StatelessWidget {
   const LeaderboardScreen({super.key});
 
-  static final List<Rows> _dummyRows = [
-    Rows(
-      rank: 1,
-      userId: 'DEMO001',
-      name: 'Site Manager 1',
-      totalRosters: 50,
-      grade: 'A+',
-      movement: 'up',
-    ),
-    Rows(
-      rank: 2,
-      userId: 'DEMO002',
-      name: 'Site Manager 2',
-      totalRosters: 46,
-      grade: 'A',
-      movement: 'same',
-    ),
-    Rows(
-      rank: 3,
-      userId: 'DEMO003',
-      name: 'Site Manager 3',
-      totalRosters: 42,
-      grade: 'B+',
-      movement: 'down',
-    ),
-  ];
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (context) {
+        return LeaderboardBloc(
+          repository: LeaderboardRepository(),
+        )..add(FetchLeaderboard());
+      },
+      child: const _LeaderboardScreenContent(),
+    );
+  }
+}
 
-  Widget get body => BlocProvider(
-        create: (_) => LeaderboardBloc(repository: LeaderboardRepository())
-          ..add(FetchLeaderboard()),
-        child: BlocBuilder<LeaderboardBloc, LeaderboardState>(
-          builder: (context, state) {
-            return switch (state) {
-              LeaderboardInitial() ||
-              LeaderboardLoading() =>
-                Center(child: ProgressLoader.getFullScreenLoader()),
-              LeaderboardError() => Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(state.failure.toString()),
-                      TextButton(
-                        onPressed: () => context
-                            .read<LeaderboardBloc>()
-                            .add(FetchLeaderboard()),
-                        child: const Text('Retry'),
-                      ),
-                    ],
-                  ),
-                ),
-              LeaderboardLoaded() => _buildLeaderboard(context, state),
-            };
-          },
-        ),
-      );
+class _LeaderboardScreenContent extends StatelessWidget {
+  const _LeaderboardScreenContent();
 
   @override
-  Widget build(BuildContext context) => body;
-
-  Widget _buildLeaderboard(BuildContext context, LeaderboardLoaded state) {
-    final rows = state.leaderboardData.isEmpty ? _dummyRows : state.leaderboardData;
-    final labels = state.labels;
+  Widget build(BuildContext context) {
     final isWeb = AppUtils.isWebView(context);
-    final cards = rows
-        .map<Widget>(
-          (row) => isWeb
-              ? LeaderboardWebDisplayCardWidget(
-                  leaderboardData: row,
-                  labels: labels,
-                )
-              : LeaderboardMobileDisplayCardWidget(
-                  leaderboardData: row,
-                  labels: labels,
+
+    return BlocBuilder<LeaderboardBloc, LeaderboardState>(
+      builder: (context, state) {
+        if (state is LeaderboardInitial ||
+            state is LeaderboardLoading) {
+          return Center(
+            child: ProgressLoader.getFullScreenLoader(),
+          );
+        }
+
+        if (state is LeaderboardError) {
+          return Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                HBTextView(
+                  data: state.failure.toString(),
+                  style: TextStyles.getSubHeadingS1Style(),
+                  textColor: HBColors.blackMedium,
+                  textAlignment: TextAlign.center,
                 ),
-        )
-        .toList(growable: false);
+                TextButton(
+                  onPressed: () {
+                    context
+                        .read<LeaderboardBloc>()
+                        .add(FetchLeaderboard());
+                  },
+                  child: const Text('Retry'),
+                ),
+              ],
+            ),
+          );
+        }
+        if (state is LeaderboardLoaded) {
+          if (state.leaderboardData.isEmpty) {
+            return Center(
+              child: HBTextView(
+                data: 'No leaderboard data available',
+                style: TextStyles.getSubHeadingS1Style(),
+                textColor: HBColors.blackMedium,
+                textAlignment: TextAlign.center,
+              ),
+            );
+          }
+
+          return _buildLeaderboard(
+            state,
+            isWeb: isWeb,
+          );
+        }
+
+        return const SizedBox.shrink();
+      },
+    );
+  }
+
+  Widget _buildLeaderboard(
+    LeaderboardLoaded state, {
+    required bool isWeb,
+  }) {
+    final rows = state.leaderboardData;
+    final labels = state.labels;
+
+    final cards = rows.map<Widget>((row) {
+      if (isWeb) {
+        return LeaderboardWebDisplayCardWidget(
+          leaderboardData: row,
+          labels: labels,
+        );
+      }
+
+      return LeaderboardMobileDisplayCardWidget(
+        leaderboardData: row,
+        labels: labels,
+      );
+    }).toList(growable: false);
 
     if (isWeb) {
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: LeaderboardRank(cards: cards, leaderboardData: rows)),
-          Expanded(child: Container()),
+          Expanded(
+            child: LeaderboardRank(
+              cards: cards,
+              leaderboardData: rows,
+            ),
+          ),
+          const Expanded(
+            child: SizedBox.shrink(),
+          ),
         ],
       );
     }
 
-    return LeaderboardRank(cards: cards, leaderboardData: rows);
+    return LeaderboardRank(
+      cards: cards,
+      leaderboardData: rows,
+    );
   }
 }
