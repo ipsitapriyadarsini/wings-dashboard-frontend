@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:core_logic/features/documents/model/documents_summary.dart';
 import 'package:dartz/dartz.dart';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:core_flutter/core/network/failure/failure.dart';
@@ -23,6 +24,27 @@ class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
     on<ChangeDocumentsPageSize>(_onChangePageSize, transformer: restartable());
     on<ApplyDocumentsFilter>(_onApplyFilter, transformer: restartable());
     on<LoadNextDocumentsPageMobile>(_onLoadNextPageMobile,transformer: restartable());
+    on<LoadDocumentsSummary>(_onLoadSummary, transformer: restartable());
+  }
+
+  Future<void> _onLoadSummary(
+    LoadDocumentsSummary event,
+    Emitter<DocumentsState> emit,
+  ) async {
+    // The tiles show dashes while the counts for the new filters load, and
+    // stay that way when the request fails.
+    emit(state.copyWith(summary: DocumentsSummary.empty));
+
+    final result = await repository.getSummary(event.params);
+    result.fold(
+      (_) {},
+      (response) {
+        final data = response.response.data;
+        if (data is Map<String, dynamic>) {
+          emit(state.copyWith(summary: DocumentsSummary.fromJson(data)));
+        }
+      },
+    );
   }
 
   Future<void> _onLoadDocuments(

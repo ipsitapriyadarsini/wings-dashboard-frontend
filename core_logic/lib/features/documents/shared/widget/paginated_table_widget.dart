@@ -9,9 +9,9 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
+import '../../../dashboard/widgets/table_pagination.dart';
 import '../../../utils/app_utils.dart';
 import 'paginated_table_shimmer.dart';
-import 'table_pagination_bar.dart';
 import '../model/mobile_card_config.dart';
 import '../model/page_context.dart';
 import '../model/table_column_config.dart';
@@ -38,7 +38,22 @@ class PaginatedTableWidget<T extends TableEntry> extends StatefulWidget {
   final bool showPaginationBar;
   final List<int> pageSizeOptions;
   final double tableBorderRadius;
-  final double headerHeight;
+  /// The web header's height; null lets [rowPadding] size it.
+  final double? headerHeight;
+
+  /// Space between two columns of the web table.
+  final double columnGap;
+
+  /// Padding inside the header and every row of the web table. When set, the
+  /// cells drop their own default padding.
+  final EdgeInsetsGeometry? rowPadding;
+
+  /// Below this width the web table scrolls sideways instead of squeezing
+  /// its columns.
+  final double? minTableWidth;
+
+  /// Padding inside a phone card.
+  final EdgeInsetsGeometry? mobileCardPadding;
   final Color? tableBackgroundColor;
   final EdgeInsetsGeometry? mobileCardMargin;
   final BoxDecoration Function(T entry, int rowIndex)?
@@ -67,6 +82,10 @@ class PaginatedTableWidget<T extends TableEntry> extends StatefulWidget {
     this.pageSizeOptions = const [10, 20, 50, 100],
     this.tableBorderRadius = 8,
     this.headerHeight = 40,
+    this.columnGap = 0,
+    this.rowPadding,
+    this.minTableWidth,
+    this.mobileCardPadding,
     this.tableBackgroundColor,
     this.mobileCardMargin,
     this.mobileCardDecorationBuilder,
@@ -137,16 +156,12 @@ class _PaginatedTableWidgetState<T extends TableEntry>
 
   Widget _webUi() {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _webTableUi(),
         if (widget.showPaginationBar) ...[
-          SizedBox(height: Dimens.dimen_28),
+          SizedBox(height: Dimens.dimen_16),
           _paginationRowAtBottom(),
-          if (widget.currentPageEntries.isNotEmpty)
-            SizedBox(
-              height: Dimens.dimen_100,
-            ),
         ],
         if (widget.isFilterApplied && widget.currentPageEntries.isEmpty)
           Padding(
@@ -203,7 +218,10 @@ class _PaginatedTableWidgetState<T extends TableEntry>
       physics: widget.shrinkWrapMobileList
           ? const NeverScrollableScrollPhysics()
           : null,
-      padding: EdgeInsets.only(bottom: Dimens.dimen_16),
+      // An embedded list ends flush with the card around it.
+      padding: widget.shrinkWrapMobileList
+          ? EdgeInsets.zero
+          : EdgeInsets.only(bottom: Dimens.dimen_16),
       itemCount: totalCount,
       itemBuilder: (context, index) {
         if (hasHeader && index == 0) {
@@ -235,10 +253,11 @@ class _PaginatedTableWidgetState<T extends TableEntry>
             right: Dimens.dimen_8,
             top: Dimens.dimen_8,
           ),
-      padding: EdgeInsets.symmetric(
-        vertical: Dimens.dimen_12,
-        horizontal: Dimens.dimen_12,
-      ),
+      padding: widget.mobileCardPadding ??
+          EdgeInsets.symmetric(
+            vertical: Dimens.dimen_12,
+            horizontal: Dimens.dimen_12,
+          ),
       decoration: widget.mobileCardDecorationBuilder?.call(entry, rowIndex) ??
           BoxDecoration(
             color: HBColors.whitePrimary,
@@ -324,14 +343,15 @@ class _PaginatedTableWidgetState<T extends TableEntry>
   }
 
   Widget _webTableUi() {
-    return Container(
-      padding: EdgeInsets.only(bottom: Dimens.dimen_2),
+    final table = Container(
+      clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: widget.tableBackgroundColor,
         border: Border.all(color: HBColors.grayHigh, width: Dimens.dimen_1),
         borderRadius: BorderRadius.circular(widget.tableBorderRadius),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildTableHeader(),
           // Header stays outside so its sort controls keep the pointer cursor;
@@ -340,57 +360,103 @@ class _PaginatedTableWidgetState<T extends TableEntry>
         ],
       ),
     );
+
+    final minWidth = widget.minTableWidth;
+    if (minWidth == null) return table;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        if (constraints.maxWidth >= minWidth) return table;
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: SizedBox(width: minWidth, child: table),
+        );
+      },
+    );
   }
 
   Widget _paginationRowAtBottom() {
     if (widget.isFilterApplied && widget.currentPageEntries.isEmpty) {
       return Container();
     }
-    return TablePaginationBar(
-      currentPageNumber: widget.currentPageNumber,
-      currentPageSize: widget.currentPageSize,
-      totalPages: widget.pageContext.totalPages,
+    final totalPages = widget.pageContext.totalPages;
+    return TablePagination(
+      currentPage: widget.currentPageNumber,
+      // The API sends 0 pages for an empty list.
+      totalPages: totalPages < 1 ? 1 : totalPages,
+      pageSize: widget.currentPageSize,
       pageSizeOptions: widget.pageSizeOptions,
-      onPageNumberChange: widget.onPageNumberChange,
-      onPageSizeChange: widget.onPageSizeChange,
+      onPageChanged: widget.onPageNumberChange,
+      onPageSizeChanged: widget.onPageSizeChange,
     );
   }
 
-  Widget _buildTableHeader() {
-    return SizedBox(
-      height: widget.headerHeight,
-      child: Row(
-        children: widget.columnConfigs.map((config) {
-          final textWidget = config.headerBuilder != null
-              ? config.headerBuilder!(context)
-              : HBTextView(
-                  data: config.headerText,
-                  style: config.headerTextStyle ??
-                      TextStyles.getSubHeadingS2Style(),
-                  textColor: HBColors.blackHigh,
-                );
-          return Expanded(
-            flex: config.headerFlex,
-            child: Padding(
-              padding: config.headerPadding ?? EdgeInsets.zero,
-              child: Align(
-                alignment: config.headerAlignment,
-                child: config.onHeaderClick == null
-                    ? textWidget
-                    : HbGestureDetector(
-                        onTap: config.onHeaderClick,
-                        child: textWidget,
-                      ),
+  /// One line of the web table: [cells] in their columns, in the order of
+  /// [PaginatedTableWidget.columnConfigs].
+  Widget _buildColumns(List<Widget> cells, {required bool isHeader}) {
+    final children = <Widget>[];
+    for (var i = 0; i < cells.length; i++) {
+      final config = widget.columnConfigs[i];
+      if (i > 0 && widget.columnGap > 0) {
+        children.add(SizedBox(width: widget.columnGap));
+      }
+      children.add(
+        config.width != null
+            ? SizedBox(width: config.width, child: cells[i])
+            : Expanded(
+                flex: isHeader ? config.headerFlex : config.valueFlex,
+                child: cells[i],
               ),
+      );
+    }
+
+    final row = Row(children: children);
+    final padding = widget.rowPadding;
+    return padding == null ? row : Padding(padding: padding, child: row);
+  }
+
+  Widget _buildTableHeader() {
+    final header = _buildColumns(
+      [
+        for (final config in widget.columnConfigs) _buildHeaderCell(config),
+      ],
+      isHeader: true,
+    );
+    final height = widget.headerHeight;
+    return height == null ? header : SizedBox(height: height, child: header);
+  }
+
+  Widget _buildHeaderCell(TableColumnConfig<T> config) {
+    // A heading a little wider than its column is scaled down, not cut.
+    final textWidget = config.headerBuilder != null
+        ? config.headerBuilder!(context)
+        : FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: config.headerAlignment,
+            child: HBTextView(
+              data: config.headerText,
+              style:
+                  config.headerTextStyle ?? TextStyles.getSubHeadingS2Style(),
+              textColor: HBColors.blackHigh,
             ),
           );
-        }).toList(),
+    return Padding(
+      padding: config.headerPadding ?? EdgeInsets.zero,
+      child: Align(
+        alignment: config.headerAlignment,
+        child: config.onHeaderClick == null
+            ? textWidget
+            : HbGestureDetector(
+                onTap: config.onHeaderClick,
+                child: textWidget,
+              ),
       ),
     );
   }
 
   Widget _buildTableBody() {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: widget.currentPageEntries.asMap().entries.map((entry) {
         final index = entry.key;
         final row = entry.value;
@@ -404,13 +470,12 @@ class _PaginatedTableWidgetState<T extends TableEntry>
             hoverColor: HBColors.greyLight,
             onTap: widget.onRowTap == null ? null : () => widget.onRowTap!(row),
             onHover: (value) => setState(() => hoverIndex = value ? index : -1),
-            child: Row(
-              children: widget.columnConfigs.map((config) {
-                return Expanded(
-                  flex: config.valueFlex,
-                  child: _buildTableCell(row, config, index),
-                );
-              }).toList(),
+            child: _buildColumns(
+              [
+                for (final config in widget.columnConfigs)
+                  _buildTableCell(row, config, index),
+              ],
+              isHeader: false,
             ),
           ),
         );
@@ -418,32 +483,35 @@ class _PaginatedTableWidgetState<T extends TableEntry>
     );
   }
 
+  /// A cell's own padding, unless its column sets one. None when the row
+  /// already has [PaginatedTableWidget.rowPadding].
+  EdgeInsetsGeometry get _defaultCellPadding => widget.rowPadding != null
+      ? EdgeInsets.zero
+      : EdgeInsets.only(
+          right: Dimens.dimen_8,
+          top: Dimens.dimen_11,
+          bottom: Dimens.dimen_11,
+        );
+
   Widget _buildTableCell(T entry, TableColumnConfig<T> config, int rowIndex) {
+    final padding = config.valuePadding ?? _defaultCellPadding;
+
     if (config.columnType == ColumnType.custom &&
         (config.indexedCellBuilder != null ||
             config.customCellBuilder != null)) {
       return Padding(
-        padding: config.valuePadding ??
-            EdgeInsets.only(
-              right: Dimens.dimen_8,
-              top: Dimens.dimen_11,
-              bottom: Dimens.dimen_11,
-            ),
+        padding: padding,
         child: config.indexedCellBuilder != null
             ? config.indexedCellBuilder!(context, entry, rowIndex)
             : config.customCellBuilder!(context, entry),
       );
     }
+
     if (config.columnType == ColumnType.image && config.cellImagePath != null) {
       return Padding(
-        padding: config.valuePadding ??
-            EdgeInsets.only(
-              right: Dimens.dimen_8,
-              top: Dimens.dimen_11,
-              bottom: Dimens.dimen_11,
-            ),
+        padding: padding,
         child: Align(
-          alignment: Alignment.centerLeft,
+          alignment: config.valueAlignment,
           child: HbGestureDetector(
             onTap: config.onCellClick == null
                 ? null
@@ -463,20 +531,24 @@ class _PaginatedTableWidgetState<T extends TableEntry>
     if (config.textTransformer != null) {
       text = config.textTransformer!(text);
     }
-
+    final textWidget = HBTextView(
+      data: text,
+      style: config.cellTextStyle ?? TextStyles.getSubHeadingS3Style(),
+      textColor: config.cellTextColor ?? HBColors.blackMedium,
+      textOverflow: config.maxLines == 1 ? null : TextOverflow.ellipsis,
+      maxLines: config.maxLines,
+    );
     return Padding(
-      padding: config.valuePadding ??
-          EdgeInsets.only(
-            right: Dimens.dimen_8,
-            top: Dimens.dimen_11,
-            bottom: Dimens.dimen_11,
-          ),
-      child: HBTextView(
-        data: text,
-        style: config.cellTextStyle ?? TextStyles.getSubHeadingS3Style(),
-        textColor: config.cellTextColor ?? HBColors.blackMedium,
-        textOverflow: TextOverflow.ellipsis,
-        maxLines: 2,
+      padding: padding,
+      child: Align(
+        alignment: config.valueAlignment,
+        child: config.maxLines == 1
+            ? FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: config.valueAlignment,
+                child: textWidget,
+              )
+            : textWidget,
       ),
     );
   }

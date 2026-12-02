@@ -15,6 +15,8 @@ import 'package:core_logic/features/documents/widget/document_ category_chip.dar
 import 'package:core_logic/features/documents/widget/document_status_cell.dart';
 import 'package:core_logic/features/utils/feature_images.dart';
 
+/// One document on a phone: its name over the details, with the category tag
+/// and the download icon at the right.
 class DocumentMobileCardConfig {
   const DocumentMobileCardConfig._();
 
@@ -22,10 +24,15 @@ class DocumentMobileCardConfig {
     required DocumentCategory selectedCategory,
     required ValueChanged<DocumentEntry> onDownload,
   }) {
+    final strings = inject<StringManager>();
+
     DocumentCategory resolvedCategory(DocumentEntry entry) {
       if (entry.category != DocumentCategory.all) return entry.category;
       return selectedCategory;
     }
+
+    final lineGap = SizedBox(height: Dimens.dimen_2);
+    final sideGap = SizedBox(width: Dimens.dimen_8);
 
     return [
       MobileCardConfig<DocumentEntry>(
@@ -47,69 +54,69 @@ class DocumentMobileCardConfig {
                     textOverflow: TextOverflow.ellipsis,
                   ),
                   SizedBox(height: Dimens.dimen_8),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: Dimens.dimen_1,
-                        height: Dimens.dimen_52,
-                        color: HBColors.purplePrimary,
-                      ),
-                      SizedBox(width: Dimens.dimen_6),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            _keyValue(
-                              inject<StringManager>()
-                                  .getText(key: 'documents_column_uploaded_by'),
-                              entry.uploadedBy?.trim().isNotEmpty == true
-                                  ? entry.uploadedBy!
-                                  : '--',
-                            ),
-                            _keyValue(
-                              inject<StringManager>()
-                                  .getText(key: 'documents_column_upload_date'),
-                              entry.startDate,
-                            ),
-                            SizedBox(height: Dimens.dimen_2),
-                            _keyValue(
-                              inject<StringManager>()
-                                  .getText(key: 'documents_column_expiry_date'),
-                              entry.endDate,
-                            ),
-                            _keyValue(
-                              inject<StringManager>()
-                                  .getText(key: 'documents_column_status'),
-                              '',
-                              valueWidget: DocumentStatusCell(
-                                entry: entry,
-                                isWeb: false,
-                              ),
-                            ),
-                          ],
+                  // The purple rule runs the full height of the details.
+                  IntrinsicHeight(
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          width: Dimens.dimen_1,
+                          color: HBColors.purplePrimary,
                         ),
-                      ),
-                    ],
+                        SizedBox(width: Dimens.dimen_6),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              _detail(
+                                strings.getText(
+                                    key: 'documents_column_uploaded_by'),
+                                value:
+                                    entry.uploadedBy?.trim().isNotEmpty == true
+                                        ? entry.uploadedBy!
+                                        : '--',
+                              ),
+                              lineGap,
+                              _detail(
+                                strings.getText(
+                                    key: 'documents_column_upload_date'),
+                                value: entry.startDate,
+                              ),
+                              lineGap,
+                              _detail(
+                                strings.getText(
+                                    key: 'documents_column_expiry_date'),
+                                value: entry.endDate,
+                              ),
+                              lineGap,
+                              _detail(
+                                strings.getText(key: 'documents_column_status'),
+                                valueWidget: DocumentStatusCell(
+                                  entry: entry,
+                                  isWeb: false,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CategoryChip(category: resolvedCategory(entry)),
-                SizedBox(width: Dimens.dimen_10),
-                HbGestureDetector(
-                  onTap: () => onDownload(entry),
-                  child: HBImages.getLocalSVGImage(
-                    FeatureImages.downloadIcon,
-                    context,
-                    width: Dimens.dimen_24,
-                    height: Dimens.dimen_24,
-                  ),
-                ),
-              ],
+            sideGap,
+            CategoryChip(category: resolvedCategory(entry)),
+            sideGap,
+            HbGestureDetector(
+              onTap: () => onDownload(entry),
+              child: HBImages.getLocalSVGImage(
+                FeatureImages.downloadIcon,
+                context,
+                width: Dimens.dimen_24,
+                height: Dimens.dimen_24,
+              ),
             ),
           ],
         ),
@@ -117,36 +124,34 @@ class DocumentMobileCardConfig {
     ];
   }
 
-  static Widget _keyValue(
-    String key,
-    String value, {
-    Widget? valueWidget,
-  }) {
+  /// "Label : value", with the labels in one column.
+  static Widget _detail(String label, {String value = '', Widget? valueWidget}) {
+    final style = TextStyles.getBodyB6Style();
+    final gap = SizedBox(width: Dimens.dimen_2);
+
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          flex: 1,
+        SizedBox(
+          width: Dimens.dimen_64,
           child: HBTextView(
-            textAlignment: TextAlign.start,
-            data: key,
-            style: TextStyles.getBodyB6Style(),
+            data: label,
+            style: style,
             textColor: HBColors.blackHigh,
+            maxLines: 1,
+            textOverflow: TextOverflow.ellipsis,
           ),
         ),
-        HBTextView(
-          data: ':',
-          style: TextStyles.getBodyB6Style(),
-          textColor: HBColors.blackHigh,
-        ),
+        gap,
+        HBTextView(data: ':', style: style, textColor: HBColors.blackHigh),
+        gap,
         Expanded(
-          flex: 2,
           child: valueWidget ??
               HBTextView(
-                textAlignment: TextAlign.start,
                 data: value,
-                style: TextStyles.getBodyB6Style(),
+                style: style,
                 textColor: HBColors.blackMedium,
+                maxLines: 1,
+                textOverflow: TextOverflow.ellipsis,
               ),
         ),
       ],

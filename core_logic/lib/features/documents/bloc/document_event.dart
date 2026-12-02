@@ -1,4 +1,5 @@
 import '../model/document_category.dart';
+import 'package:core_logic/features/documents/model/documents_summary.dart';
 
 sealed class DocumentsEvent {}
 
@@ -45,3 +46,12 @@ class ApplyDocumentsFilter extends DocumentsEvent {
 }
 
 class LoadNextDocumentsPageMobile extends DocumentsEvent {}
+
+/// Loads the tile counts for the picked filters.
+class LoadDocumentsSummary extends DocumentsEvent {
+  final DocumentsSummaryRequestParams params;
+
+  LoadDocumentsSummary({
+    this.params = const DocumentsSummaryRequestParams(),
+  });
+}

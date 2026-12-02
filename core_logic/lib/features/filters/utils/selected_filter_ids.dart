@@ -14,6 +14,9 @@ extension SelectedFilterIds on SelectedFilter {
   List<String> get locationIds =>
       _pickedIds<LocationForFilter>(ListType.cafe, (location) => location.id);
 
+  List<String> get vendorIds =>
+      _pickedIds<VendorForFilter>(ListType.vendor, (vendor) => vendor.vendorId);
+
   List<String> _pickedIds<T>(ListType type, String Function(T option) idOf) {
     if (isAllSelected(type)) return const [];
     final options = optionsSelected[type] ?? const {};

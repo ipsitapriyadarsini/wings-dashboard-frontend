@@ -5,6 +5,9 @@ enum DocumentCategory {
   business,
   itSecurity,
   policies,
+
+  /// Offered only while the list has incident documents.
+  incident,
 }
 
 extension DocumentCategoryExtension on DocumentCategory {
@@ -22,6 +25,8 @@ extension DocumentCategoryExtension on DocumentCategory {
         return 'it_security';
       case DocumentCategory.policies:
         return 'ciso_policies';
+      case DocumentCategory.incident:
+        return 'incident';
     }
   }
 
@@ -39,6 +44,8 @@ extension DocumentCategoryExtension on DocumentCategory {
         return 'documents_category_it_security';
       case DocumentCategory.policies:
         return 'documents_category_policies';
+      case DocumentCategory.incident:
+        return 'documents_category_incident';
     }
   }
 
@@ -54,6 +61,8 @@ extension DocumentCategoryExtension on DocumentCategory {
         return DocumentCategory.itSecurity;
       case 'ciso_policies':
         return DocumentCategory.policies;
+      case 'incident':
+        return DocumentCategory.incident;
       default:
         return DocumentCategory.all;
     }

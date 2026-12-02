@@ -95,4 +95,6 @@ class URLConstants {
   static const String attendanceSummary = 'api/v3/wings/attendance_summary';
   static const String attendanceBreakdown = 'api/v3/wings/attendance_breakdown';
   static const String documentList = "api/v3/admin_app/list-documents";
+  static const String wingsDocumentsSummary =
+      'api/v3/wings/documents_summary';
 }

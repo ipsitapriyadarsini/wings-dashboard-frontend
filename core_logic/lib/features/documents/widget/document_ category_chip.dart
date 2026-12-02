@@ -39,11 +39,13 @@ class CategoryChip extends StatelessWidget {
       case DocumentCategory.foodSafety:
         return const _ChipTone(HBColors.greenSecondary, HBColors.greenPrimary);
       case DocumentCategory.business:
-        return const _ChipTone(HBColors.yellowSecondary, HBColors.yellowPrimary);
+        return const _ChipTone(HBColors.yellowSecondary, HBColors.orangePrimary);
       case DocumentCategory.itSecurity:
         return const _ChipTone(HBColors.redSecondary, HBColors.redPrimary);
       case DocumentCategory.policies:
         return const _ChipTone(HBColors.greenSecondary, HBColors.greenPrimary);
+      case DocumentCategory.incident:
+        return const _ChipTone(HBColors.redSecondary, HBColors.redPrimary);
       case DocumentCategory.all:
         return const _ChipTone(HBColors.greyLow, HBColors.blackHigh);
     }
