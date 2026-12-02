@@ -76,7 +76,7 @@ class Rows {
   final String? name;
   final int? totalRosters;
   final String? grade;
-  final String? movement;
+  final Movement? movement;
 
   Rows({
     this.rank,
@@ -94,7 +94,26 @@ class Rows {
       name: json['name']?.toString(),
       totalRosters: json['total_rosters']?.toInt(),
       grade: json['grade']?.toString(),
-      movement: json['movement']?.toString(),
+      movement: json['movement'] != null
+          ? Movement.fromJson(json['movement'])
+          : null,
+    );
+  }
+}
+
+class Movement {
+  final String? kind;
+  final int? positions;
+
+  Movement({
+    this.kind,
+    this.positions,
+  });
+
+  factory Movement.fromJson(Map<String, dynamic> json) {
+    return Movement(
+      kind: json['kind'],
+      positions: (json['positions'] as num?)?.toInt(),
     );
   }
 }
