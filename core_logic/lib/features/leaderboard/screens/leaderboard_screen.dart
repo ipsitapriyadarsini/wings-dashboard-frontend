@@ -6,6 +6,7 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_bloc.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_event.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_state.dart';
+import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
 import 'package:core_logic/features/leaderboard/repo/leaderboard_repository.dart';
 import 'package:core_logic/features/leaderboard/widget/leaderboard_mobile_display_card_widget.dart';
 import 'package:core_logic/features/leaderboard/widget/leaderboard_rank.dart';
@@ -81,9 +82,11 @@ class _LeaderboardScreenContent extends StatelessWidget {
             );
           }
 
-          return _buildLeaderboard(
-            state,
-            isWeb: isWeb,
+          return SingleChildScrollView(
+            child: _buildLeaderboard(
+              state,
+              isWeb: isWeb,
+            ),
           );
         }
 

@@ -1,4 +1,5 @@
 import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
+import 'package:core_logic/features/leaderboard/model/leaderboard_params.dart';
 import 'package:core_logic/features/leaderboard/repo/leaderboard_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'leaderboard_event.dart';
@@ -17,7 +18,7 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   ) async {
     emit(LeaderboardLoading());
 
-    final result = await repository.getLeaderboard({});
+    final result = await repository.getLeaderboard(const LeaderboardRequestParams());
 
     result.fold(
       (failure) {
