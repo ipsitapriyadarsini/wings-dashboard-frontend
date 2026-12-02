@@ -30,7 +30,8 @@ class DocumentEntry extends Equatable implements TableEntry {
 
   factory DocumentEntry.fromJson(Map<String, dynamic> json) {
     final category = DocumentCategoryExtension.fromValue(json['type']);
-    final uploadedDate = _parseDate(json['uploaded_on']);
+    // `upload_date` is when the document was created on the server.
+    final uploadedDate = _parseDate(json['upload_date']);
     // An incident's `valid_till` is when it was resolved, not an expiry.
     final expiryDate = category == DocumentCategory.incident
         ? null
