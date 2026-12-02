@@ -1,38 +1,44 @@
 import 'dart:math' as math;
 
+import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
+import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
+import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../model/feedback_distribution.dart';
 import '../utils/rating_format.dart';
 
-/// Orange `#FFAA00` has no token in core_flutter — kept inline.
-final Map<int, Color> _starColor = {
+/// One colour per star, best to worst.
+const Map<int, Color> _starColor = {
   5: HBColors.purplePrimary,
   4: HBColors.greenPrimary,
-  3: HBColors.yellowPrimary,
-  2: const Color(0xFFFFAA00),
+  3: HBColors.orangePrimary,
+  2: HBColors.yellowPrimary,
   1: HBColors.redPrimary,
 };
 
 Color feedbackBucketColor(int stars) => _starColor[stars] ?? HBColors.blackLow;
 
-/// Hairline slices (e.g. 0.7%) render at a minimum sweep so they stay visible
-/// and their callout anchors fan apart. Display-only — counts/pcts shown are
-/// the real values.
+/// Hairline slices (e.g. 0.7%) are drawn at this share of the ring at least,
+/// so they stay visible. Display only: the labels show the real values.
 const double _minSweepFraction = 0.02;
 
-/// Only slices at least this large get an on-chart callout — they have enough
-/// angular room to place cleanly. Smaller slices' values live in the legend
-/// (and pop on hover), which keeps adjacent tiny slices from crowding.
-const double _calloutMinFraction = 0.03;
+/// A slice smaller than this share has no label at the edge: several small
+/// slices sit too close together for their labels to stay apart. Its numbers
+/// show in a badge while the pointer is on it instead.
+const double _labelMinFraction = 0.03;
 
-bool _hasEdgeCallout(FeedbackBucket bucket, int total) =>
-    total > 0 && bucket.count / total >= _calloutMinFraction;
+bool _hasEdgeLabel(FeedbackBucket bucket, int total) =>
+    total > 0 && bucket.count / total >= _labelMinFraction;
+
+String _countAndShare(FeedbackBucket bucket) =>
+    '${RatingFormat.compactNumber(bucket.count)} | '
+    '${RatingFormat.percent(bucket.pct)}';
 
 List<double> _displaySweepValues(List<FeedbackBucket> buckets) {
   final total = buckets.fold<int>(0, (sum, b) => sum + b.count);
@@ -44,18 +50,28 @@ List<double> _displaySweepValues(List<FeedbackBucket> buckets) {
   ];
 }
 
-/// Slices below [_calloutMinFraction] are hover-only so the labelled callouts never
-/// collide. Lines and labels are drawn in one CustomPainter that reads the width at
-/// paint time — no LayoutBuilder, because the host equalizes card heights with
-/// IntrinsicHeight and LayoutBuilder throws on intrinsics.
+/// The star split as a donut around the average. Each star gets a label at
+/// the left or right edge, joined to its slice by a line; a star with a very
+/// small share shows its numbers only while the pointer is on its slice.
+///
+/// The lines and labels are drawn by one CustomPainter that reads the width
+/// at paint time. There is no LayoutBuilder, because the web page evens out
+/// the card heights with IntrinsicHeight, which a LayoutBuilder cannot sit
+/// under.
 class FeedbackBreakdownDonut extends StatefulWidget {
   final FeedbackDistribution data;
-  final double size;
+
+  /// Height of the donut together with its labels; the ring is sized from it.
+  final double height;
+
+  /// The phone size: smaller label text.
+  final bool compact;
 
   const FeedbackBreakdownDonut({
     super.key,
     required this.data,
-    this.size = 218,
+    required this.height,
+    this.compact = false,
   });
 
   @override
@@ -65,118 +81,122 @@ class FeedbackBreakdownDonut extends StatefulWidget {
 class _FeedbackBreakdownDonutState extends State<FeedbackBreakdownDonut> {
   int _touchedIndex = -1;
 
-  double get _centerSpaceRadius => widget.size * 0.13;
-  double get _segmentRadius => widget.size * 0.21;
-  double get _hoveredSegmentRadius => _segmentRadius * 1.10;
-
-  /// Vertical room above/below the donut so edge labels can spread.
-  static const double _verticalPad = 32;
+  // The ring is about two thirds of the height across, which leaves the
+  // labels their room at the sides.
+  double get _centerSpaceRadius => widget.height * 0.135;
+  double get _segmentRadius => widget.height * 0.21;
+  double get _hoveredSegmentRadius => _segmentRadius * 1.08;
 
   @override
   Widget build(BuildContext context) {
+    // Drawn clockwise from the top, one star first.
     final buckets = widget.data.buckets.reversed.toList();
-    if (buckets.isEmpty || widget.data.totalRatingCount == 0) {
-      return _EmptyDonutRing(
-        size: widget.size,
-        centerSpaceRadius: _centerSpaceRadius,
-        ringRadius: _segmentRadius,
-        center: _avgCenter('--'),
-      );
-    }
+    final hasRatings = buckets.any((b) => b.count > 0);
 
-    final sweepValues = _displaySweepValues(buckets);
-    final total = buckets.fold<int>(0, (sum, b) => sum + b.count);
     return SizedBox(
       width: double.infinity,
-      height: widget.size + _verticalPad * 2,
+      height: widget.height,
       child: Stack(
+        alignment: Alignment.center,
         children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _CalloutPainter(
-                buckets: buckets,
-                outerRadius: _centerSpaceRadius + _segmentRadius,
-                starStyle: TextStyles.getBodyB6Style(),
-                countStyle: TextStyles.getBodyB5Style(),
-              ),
-            ),
-          ),
-          Center(
-            child: SizedBox(
-              width: widget.size,
-              height: widget.size,
-              child: PieChart(
-                PieChartData(
-                  sectionsSpace: 2,
-                  centerSpaceRadius: _centerSpaceRadius,
-                  startDegreeOffset: -90,
-                  pieTouchData: PieTouchData(
-                    touchCallback: (event, response) {
-                      setState(() {
-                        if (!event.isInterestedForInteractions ||
-                            response == null ||
-                            response.touchedSection == null) {
-                          _touchedIndex = -1;
-                          return;
-                        }
-                        _touchedIndex =
-                            response.touchedSection!.touchedSectionIndex;
-                      });
-                    },
-                    mouseCursorResolver: (event, response) {
-                      return response == null || response.touchedSection == null
-                          ? MouseCursor.defer
-                          : SystemMouseCursors.click;
-                    },
-                  ),
-                  sections: [
-                    for (int i = 0; i < buckets.length; i++)
-                      PieChartSectionData(
-                        value: sweepValues[i],
-                        color: feedbackBucketColor(buckets[i].stars),
-                        showTitle: false,
-                        radius: i == _touchedIndex
-                            ? _hoveredSegmentRadius
-                            : _segmentRadius,
-                        // Slices too small for a static edge label reveal
-                        // their values as a floating badge while hovered —
-                        // one badge at a time, so it can never overlap.
-                        badgeWidget: i == _touchedIndex &&
-                                !_hasEdgeCallout(buckets[i], total)
-                            ? _HoverBadge(
-                                bucket: buckets[i],
-                                color: feedbackBucketColor(buckets[i].stars),
-                              )
-                            : null,
-                        badgePositionPercentageOffset: 1.5,
-                      ),
-                  ],
+          if (hasRatings)
+            Positioned.fill(
+              child: CustomPaint(
+                painter: _CalloutPainter(
+                  buckets: buckets,
+                  outerRadius: _centerSpaceRadius + _segmentRadius,
+                  starStyle: (widget.compact
+                          ? TextStyles.getBodyB6Style()
+                          : TextStyles.getBodyB3Style())
+                      .copyWith(color: HBColors.blackMedium),
+                  countStyle: widget.compact
+                      ? TextStyles.getBodyB5Style()
+                      : TextStyles.getBodyB2Style(),
                 ),
-                duration: const Duration(milliseconds: 200),
-                curve: Curves.easeOut,
               ),
             ),
+          SizedBox(
+            width: widget.height,
+            height: widget.height,
+            child: PieChart(
+              PieChartData(
+                sectionsSpace: 0,
+                centerSpaceRadius: _centerSpaceRadius,
+                startDegreeOffset: -90,
+                pieTouchData: PieTouchData(
+                  enabled: hasRatings,
+                  touchCallback: (event, response) {
+                    final touched = event.isInterestedForInteractions
+                        ? response?.touchedSection?.touchedSectionIndex ?? -1
+                        : -1;
+                    if (touched != _touchedIndex) {
+                      setState(() => _touchedIndex = touched);
+                    }
+                  },
+                ),
+                sections: hasRatings
+                    ? _buildSections(buckets)
+                    : [
+                        // No ratings: a plain grey ring.
+                        PieChartSectionData(
+                          value: 1,
+                          color: HBColors.grayHigh,
+                          radius: _segmentRadius,
+                          showTitle: false,
+                        ),
+                      ],
+              ),
+              duration: const Duration(milliseconds: 200),
+              curve: Curves.easeOut,
+            ),
           ),
-          Positioned.fill(
-            child: Center(child: _avgCenter(widget.data.avgRating.toString())),
-          ),
+          _buildAverage(),
         ],
       ),
     );
   }
 
-  Widget _avgCenter(String value) {
+  List<PieChartSectionData> _buildSections(List<FeedbackBucket> buckets) {
+    final sweepValues = _displaySweepValues(buckets);
+    final total = buckets.fold<int>(0, (sum, b) => sum + b.count);
+
+    return [
+      for (var i = 0; i < buckets.length; i++)
+        PieChartSectionData(
+          value: sweepValues[i],
+          color: feedbackBucketColor(buckets[i].stars),
+          showTitle: false,
+          // The slice under the pointer stands out a little.
+          radius:
+              i == _touchedIndex ? _hoveredSegmentRadius : _segmentRadius,
+          badgeWidget:
+              i == _touchedIndex && !_hasEdgeLabel(buckets[i], total)
+                  ? _HoverBadge(bucket: buckets[i])
+                  : null,
+          badgePositionPercentageOffset: 1.5,
+        ),
+    ];
+  }
+
+  /// "Avg" over the average rating, in the middle of the ring.
+  Widget _buildAverage() {
+    final compact = widget.compact;
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         HBTextView(
-          data: 'Avg',
-          style: TextStyles.getBodyB3Style(),
+          data: inject<StringManager>().getText(key: 'avg'),
+          style: compact
+              ? TextStyles.getBodyB5Style()
+              : TextStyles.getBodyB2Style(),
           textColor: HBColors.blackHigh,
         ),
         HBTextView(
-          data: value,
-          style: TextStyles.getHeadingH4Style(),
+          data: RatingFormat.rating(widget.data.avgRating),
+          style: compact
+              ? TextStyles.getSubHeadingS2Style()
+              : TextStyles.getHeadingH4Style(),
           textColor: HBColors.blackHigh,
         ),
       ],
@@ -184,15 +204,15 @@ class _FeedbackBreakdownDonutState extends State<FeedbackBreakdownDonut> {
   }
 }
 
-/// Floating label revealed while a sub-threshold slice is hovered/touched.
+/// The numbers of a slice too small for a label at the edge, shown beside it
+/// while the pointer is on it.
 class _HoverBadge extends StatelessWidget {
   final FeedbackBucket bucket;
-  final Color color;
-  const _HoverBadge({required this.bucket, required this.color});
+
+  const _HoverBadge({required this.bucket});
 
   @override
   Widget build(BuildContext context) {
-    final pct = RatingFormat.percent(bucket.pct);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: Dimens.dimen_6,
@@ -205,17 +225,16 @@ class _HoverBadge extends StatelessWidget {
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           HBTextView(
-            data: bucket.stars.toString(),
+            data: '${bucket.stars}',
             style: TextStyles.getBodyB6Style(),
-            textColor: HBColors.blackHigh,
+            textColor: HBColors.blackMedium,
           ),
           HBTextView(
-            data: '${RatingFormat.compactNumber(bucket.count)}|$pct',
+            data: _countAndShare(bucket),
             style: TextStyles.getBodyB5Style(),
-            textColor: color,
+            textColor: feedbackBucketColor(bucket.stars),
           ),
         ],
       ),
@@ -223,38 +242,63 @@ class _HoverBadge extends StatelessWidget {
   }
 }
 
+/// One star's label: where its line leaves the ring and where the label sits.
 class _Callout {
-  final FeedbackBucket bucket;
   final Color color;
-  final Offset anchor; // on the ring edge
-  final Offset knee; // end of the radial stub, just outside the ring
-  final bool isRight;
 
-  const _Callout({
-    required this.bucket,
+  /// On the ring's outer edge, in the middle of the slice.
+  final Offset anchor;
+
+  /// End of the short stub that leaves the ring straight outwards.
+  final Offset knee;
+
+  /// Whether the label is at the right edge.
+  final bool isRight;
+  final TextPainter star;
+  final TextPainter count;
+
+  /// The height of the label's line; the star number is above it and the
+  /// count below.
+  double lineY;
+
+  double get width => math.max(star.width, count.width);
+
+  _Callout({
     required this.color,
     required this.anchor,
     required this.knee,
     required this.isRight,
-  });
+    required this.star,
+    required this.count,
+  }) : lineY = knee.dy;
 }
 
-/// Draws radial callout labels: each label sits just outside the ring at its
-/// slice's own angle (top slice → up, right slice → right, …). A short elbow
-/// (radial stub + horizontal tick) links slice to label; text is placed
-/// outward and only clamped to stay on-canvas — no vertical spreading, so
-/// slices in the same narrow arc will crowd (accepted trade-off).
+/// Draws the labels of the donut. A label is the star number over a line and
+/// "count | share" under it, at the left or right edge, whichever side its
+/// slice faces. The line runs from the slice to the edge. Labels on one side
+/// are moved apart when they would overlap. Slices under [_labelMinFraction]
+/// get none.
 class _CalloutPainter extends CustomPainter {
+  /// In the order the slices are drawn: one star first.
   final List<FeedbackBucket> buckets;
   final double outerRadius;
   final TextStyle starStyle;
   final TextStyle countStyle;
 
-  static const double _stubOdd = 40; // odd-rating leader (longer)
-  static const double _stubEven = 14; // even-rating leader (a little shorter)
-  static const double _tick = 14; // horizontal tick before the text
-  static const double _textLineGap = 2; // line → star / count
-  static const double _edgeMargin = 6; // keep labels off the canvas edge
+  /// How far the line leaves the ring before it turns towards the edge.
+  static const double _stub = 10;
+
+  /// Space between the labels and the edge.
+  static const double _edgeMargin = 4;
+
+  /// Space between the line and the text above and below it.
+  static const double _textLineGap = 2;
+
+  /// Least space between two labels on the same side.
+  static const double _labelGap = 4;
+
+  /// Space between a side's labels and the slant of a line.
+  static const double _columnGap = 4;
 
   const _CalloutPainter({
     required this.buckets,
@@ -265,205 +309,211 @@ class _CalloutPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final c in _buildCallouts(size)) {
-      final pct = RatingFormat.percent(c.bucket.pct);
-      final starTp = _tp(c.bucket.stars.toString(),
-          starStyle.copyWith(color: HBColors.blackHigh));
-      final countTp = _tp('${RatingFormat.compactNumber(c.bucket.count)}|$pct',
-          countStyle.copyWith(color: c.color));
-      final blockW = math.max(starTp.width, countTp.width);
+    final callouts = _buildCallouts(size);
 
-      double textLeft;
-      if (c.isRight) {
-        textLeft = c.knee.dx + _tick;
-        if (textLeft + blockW > size.width - _edgeMargin) {
-          textLeft = size.width - _edgeMargin - blockW;
-        }
-      } else {
-        var textRight = c.knee.dx - _tick;
-        if (textRight - blockW < _edgeMargin) textRight = _edgeMargin + blockW;
-        textLeft = textRight - blockW;
+    for (final isRight in const [true, false]) {
+      final side = callouts.where((c) => c.isRight == isRight).toList()
+        ..sort((a, b) => a.lineY.compareTo(b.lineY));
+      if (side.isEmpty) continue;
+      _moveApart(side, size.height);
+
+      final edgeX = isRight ? size.width - _edgeMargin : _edgeMargin;
+      final towardsEdge = isRight ? 1.0 : -1.0;
+      // Where this side's labels end, on the donut's side of them.
+      final widest = side.map((c) => c.width).reduce(math.max);
+      final columnX = edgeX - towardsEdge * (widest + _columnGap);
+      for (final callout in side) {
+        _paintCallout(canvas, callout, edgeX, towardsEdge, columnX);
       }
-      // Never let the block start before the margin (narrow card / dominant
-      // slice whose knee sits inside the label width).
-      if (textLeft < _edgeMargin) textLeft = _edgeMargin;
-      if (textLeft + blockW > size.width - _edgeMargin) {
-        textLeft = size.width - _edgeMargin - blockW;
-      }
-      final textRight = textLeft + blockW;
-      final lineEndX = c.isRight ? textRight : textLeft;
-
-      // Vertical: keep the two-line block on-canvas.
-      var lineY = c.knee.dy;
-      final top = lineY - _textLineGap - starTp.height;
-      if (top < 0) lineY -= top;
-      final bottom = lineY + _textLineGap + countTp.height;
-      if (bottom > size.height) lineY -= bottom - size.height;
-
-      canvas.drawPath(
-        Path()
-          ..moveTo(c.anchor.dx, c.anchor.dy)
-          ..lineTo(c.knee.dx, c.knee.dy)
-          ..lineTo(lineEndX, lineY),
-        Paint()
-          ..color = c.color
-          ..strokeWidth = 1
-          ..style = PaintingStyle.stroke,
-      );
-
-      // Star above the line's outer end; count spans the width just below it.
-      final starX = c.isRight ? textRight - starTp.width : textLeft;
-      starTp.paint(canvas, Offset(starX, lineY - _textLineGap - starTp.height));
-      countTp.paint(canvas, Offset(textLeft, lineY + _textLineGap));
     }
   }
 
-  TextPainter _tp(String text, TextStyle style) => TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-      )..layout();
-
   List<_Callout> _buildCallouts(Size size) {
-    final center = Offset(size.width / 2, size.height / 2);
-    // Same display-sweep basis as the chart sections, so anchors sit on the
-    // rendered slices (fl_chart normalizes by the sum of section values).
+    final center = size.center(Offset.zero);
+    // The same shares the ring is drawn with, so lines start on the slices.
     final sweepValues = _displaySweepValues(buckets);
     final sweepTotal = sweepValues.fold<double>(0, (sum, v) => sum + v);
-    final realTotal = buckets.fold<int>(0, (sum, b) => sum + b.count);
     if (sweepTotal == 0) return const [];
 
+    final total = buckets.fold<int>(0, (sum, b) => sum + b.count);
     final callouts = <_Callout>[];
-    double cumulative = 0;
-    for (int i = 0; i < buckets.length; i++) {
+    var drawn = 0.0;
+    for (var i = 0; i < buckets.length; i++) {
       final bucket = buckets[i];
-      final fraction = sweepValues[i] / sweepTotal;
-      final midDeg = -90 + (cumulative + fraction / 2) * 360;
-      cumulative += fraction;
-      if (bucket.count == 0) continue;
-      if (!_hasEdgeCallout(bucket, realTotal)) continue;
+      final share = sweepValues[i] / sweepTotal;
+      final middle = (-90 + (drawn + share / 2) * 360) * math.pi / 180;
+      drawn += share;
+      if (!_hasEdgeLabel(bucket, total)) continue;
 
-      final rad = midDeg * math.pi / 180;
-      final dir = Offset(math.cos(rad), math.sin(rad));
-      // Stagger by star parity so adjacent ratings' labels sit at different
-      // radial distances instead of colliding: odd → longer, even → shorter.
-      final stub = bucket.stars.isOdd ? _stubOdd : _stubEven;
+      final direction = Offset(math.cos(middle), math.sin(middle));
+      final color = feedbackBucketColor(bucket.stars);
       callouts.add(_Callout(
-        bucket: bucket,
-        color: feedbackBucketColor(bucket.stars),
-        anchor: center + dir * outerRadius,
-        knee: center + dir * (outerRadius + stub),
-        isRight: dir.dx >= 0,
+        color: color,
+        anchor: center + direction * outerRadius,
+        knee: center + direction * (outerRadius + _stub),
+        isRight: direction.dx >= 0,
+        star: _layout('${bucket.stars}', starStyle),
+        count: _layout(
+          _countAndShare(bucket),
+          countStyle.copyWith(color: color),
+        ),
       ));
     }
     return callouts;
   }
 
+  /// Shifts the labels of one side, sorted top to bottom, so none overlap
+  /// and all stay inside [height].
+  void _moveApart(List<_Callout> side, double height) {
+    var top = 0.0;
+    for (final callout in side) {
+      final minLineY = top + callout.star.height + _textLineGap;
+      if (callout.lineY < minLineY) callout.lineY = minLineY;
+      top = callout.lineY + _textLineGap + callout.count.height + _labelGap;
+    }
+
+    var bottom = height;
+    for (final callout in side.reversed) {
+      final maxLineY = bottom - callout.count.height - _textLineGap;
+      if (callout.lineY > maxLineY) callout.lineY = maxLineY;
+      bottom = callout.lineY - _textLineGap - callout.star.height - _labelGap;
+    }
+  }
+
+  /// [edgeX] is where the label is pinned, [towardsEdge] is 1 on the right
+  /// and -1 on the left, and [columnX] is where the side's labels end.
+  void _paintCallout(
+    Canvas canvas,
+    _Callout callout,
+    double edgeX,
+    double towardsEdge,
+    double columnX,
+  ) {
+    // A label that was moved has a slant in its line. The slant ends just
+    // before the labels, so it does not run through another label.
+    final rise = (callout.lineY - callout.knee.dy).abs();
+    final room = (columnX - callout.knee.dx) * towardsEdge;
+    final double slantStartX;
+    final double slantEndX;
+    if (room > 0) {
+      slantEndX = columnX;
+      slantStartX = columnX - towardsEdge * math.min(rise, room);
+    } else {
+      // The knee is already beside the labels: slant straight from it.
+      final toEdge = math.max((edgeX - callout.knee.dx) * towardsEdge, 0.0);
+      slantStartX = callout.knee.dx;
+      slantEndX = callout.knee.dx + towardsEdge * math.min(rise, toEdge);
+    }
+
+    canvas.drawPath(
+      Path()
+        ..moveTo(callout.anchor.dx, callout.anchor.dy)
+        ..lineTo(callout.knee.dx, callout.knee.dy)
+        ..lineTo(slantStartX, callout.knee.dy)
+        ..lineTo(slantEndX, callout.lineY)
+        ..lineTo(edgeX, callout.lineY),
+      Paint()
+        ..color = callout.color
+        ..strokeWidth = 1
+        ..style = PaintingStyle.stroke,
+    );
+
+    double textX(TextPainter text) =>
+        towardsEdge > 0 ? edgeX - text.width : edgeX;
+    callout.star.paint(
+      canvas,
+      Offset(
+        textX(callout.star),
+        callout.lineY - _textLineGap - callout.star.height,
+      ),
+    );
+    callout.count.paint(
+      canvas,
+      Offset(textX(callout.count), callout.lineY + _textLineGap),
+    );
+  }
+
+  TextPainter _layout(String text, TextStyle style) => TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+
   @override
   bool shouldRepaint(_CalloutPainter oldDelegate) =>
-      oldDelegate.buckets != buckets || oldDelegate.outerRadius != outerRadius;
+      oldDelegate.buckets != buckets ||
+      oldDelegate.outerRadius != outerRadius ||
+      oldDelegate.starStyle != starStyle ||
+      oldDelegate.countStyle != countStyle;
 }
 
+/// The colour key of the donut: one chip per star, five first. [vertical]
+/// stacks the chips, for the phone, where the key is beside the donut.
 class FeedbackBreakdownLegend extends StatelessWidget {
-  final List<FeedbackBucket> buckets;
-  final WrapAlignment alignment;
+  final bool vertical;
 
-  const FeedbackBreakdownLegend({
-    super.key,
-    required this.buckets,
-    this.alignment = WrapAlignment.center,
-  });
+  const FeedbackBreakdownLegend({super.key, this.vertical = false});
+
+  static const List<int> _stars = [5, 4, 3, 2, 1];
 
   @override
   Widget build(BuildContext context) {
-    final stars = buckets.isEmpty
-        ? const [5, 4, 3, 2, 1]
-        : ([...buckets]..sort((a, b) => b.stars.compareTo(a.stars)))
-            .map((b) => b.stars)
-            .toList();
+    if (vertical) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final stars in _stars) ...[
+            if (stars != _stars.first) SizedBox(height: Dimens.dimen_12),
+            _LegendChip(stars: stars),
+          ],
+        ],
+      );
+    }
+
     return Wrap(
-      alignment: alignment,
+      alignment: WrapAlignment.center,
       spacing: Dimens.dimen_16,
       runSpacing: Dimens.dimen_8,
-      children: [
-        for (final s in stars)
-          _LegendChip(stars: s, color: feedbackBucketColor(s)),
-      ],
+      children: [for (final stars in _stars) _LegendChip(stars: stars)],
     );
   }
 }
 
 class _LegendChip extends StatelessWidget {
   final int stars;
-  final Color color;
-  const _LegendChip({required this.stars, required this.color});
+
+  const _LegendChip({required this.stars});
 
   @override
   Widget build(BuildContext context) {
     return Row(
       mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Container(
           width: Dimens.dimen_12,
           height: Dimens.dimen_12,
           decoration: BoxDecoration(
-            color: color,
+            color: feedbackBucketColor(stars),
             borderRadius: BorderRadius.circular(Dimens.dimen_2),
           ),
         ),
         SizedBox(width: Dimens.dimen_2),
-        HBTextView(
-          data: stars.toString(),
-          style: TextStyles.getBodyB2Style(),
-          textColor: HBColors.blackHigh,
+        SizedBox(
+          width: Dimens.dimen_10,
+          child: HBTextView(
+            data: '$stars',
+            style: TextStyles.getBodyB2Style(),
+            textColor: HBColors.blackHigh,
+            textAlignment: TextAlign.right,
+          ),
         ),
         SizedBox(width: Dimens.dimen_2),
-        Icon(Icons.star, size: Dimens.dimen_12, color: color),
+        HBImages.getLocalSVGImage(
+          HBImages.ratingStarFilled,
+          context,
+          width: Dimens.dimen_12,
+          height: Dimens.dimen_12,
+        ),
       ],
-    );
-  }
-}
-
-class _EmptyDonutRing extends StatelessWidget {
-  final double size;
-  final double centerSpaceRadius;
-  final double ringRadius;
-  final Widget center;
-
-  const _EmptyDonutRing({
-    required this.size,
-    required this.centerSpaceRadius,
-    required this.ringRadius,
-    required this.center,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          PieChart(
-            PieChartData(
-              sectionsSpace: 0,
-              centerSpaceRadius: centerSpaceRadius,
-              startDegreeOffset: -90,
-              pieTouchData: PieTouchData(enabled: false),
-              sections: [
-                PieChartSectionData(
-                  value: 1,
-                  color: const Color(0xFFE0E0E0),
-                  radius: ringRadius,
-                  showTitle: false,
-                ),
-              ],
-            ),
-          ),
-          center,
-        ],
-      ),
     );
   }
 }

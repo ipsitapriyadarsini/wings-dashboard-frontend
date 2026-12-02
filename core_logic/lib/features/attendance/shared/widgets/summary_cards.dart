@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
@@ -38,10 +40,20 @@ class SummaryCardsWidget extends StatelessWidget {
   final List<SummaryCardItem> items;
   final bool compact;
 
+  /// The most tiles in one web row; further tiles go on rows below, in the
+  /// same columns. Null keeps them all in one row.
+  final int? maxPerRow;
+
+  /// On a phone, whether a tile left alone on the last row takes the full
+  /// width instead of half.
+  final bool spanLastTile;
+
   const SummaryCardsWidget({
     super.key,
     required this.items,
     this.compact = false,
+    this.maxPerRow,
+    this.spanLastTile = false,
   });
 
   @override
@@ -50,6 +62,9 @@ class SummaryCardsWidget extends StatelessWidget {
   }
 
   Widget _buildWide() {
+    // At least one, so an empty list cannot stall the loop below.
+    final perRow = math.max(maxPerRow ?? items.length, 1);
+
     return Container(
       padding: EdgeInsets.all(Dimens.dimen_12),
       decoration: BoxDecoration(
@@ -57,16 +72,27 @@ class SummaryCardsWidget extends StatelessWidget {
         border: Border.all(color: HBColors.grayHigh),
         borderRadius: BorderRadius.circular(Dimens.dimen_24),
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0) SizedBox(width: Dimens.dimen_12),
-              Expanded(child: _buildWideTile(items[i])),
-            ],
+      child: Column(
+        children: [
+          for (var start = 0; start < items.length; start += perRow) ...[
+            if (start > 0) SizedBox(height: Dimens.dimen_12),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = start; i < start + perRow; i++) ...[
+                    if (i > start) SizedBox(width: Dimens.dimen_12),
+                    Expanded(
+                      child: i < items.length
+                          ? _buildWideTile(items[i])
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ],
-        ),
+        ],
       ),
     );
   }
@@ -134,12 +160,13 @@ class SummaryCardsWidget extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(child: _buildCompactTile(items[i])),
-                  gap,
-                  Expanded(
-                    child: i + 1 < items.length
-                        ? _buildCompactTile(items[i + 1])
-                        : const SizedBox.shrink(),
-                  ),
+                  if (i + 1 < items.length) ...[
+                    gap,
+                    Expanded(child: _buildCompactTile(items[i + 1])),
+                  ] else if (!spanLastTile) ...[
+                    gap,
+                    const Expanded(child: SizedBox.shrink()),
+                  ],
                 ],
               ),
             ),

@@ -1,5 +1,21 @@
+import 'package:intl/intl.dart';
+
 class RatingFormat {
   const RatingFormat._();
+
+  static const String _missing = '—';
+
+  /// A star rating with one or two decimals: 4 -> `4.0`, 4.5 -> `4.5`,
+  /// 4.43 -> `4.43`; `—` when there is no value.
+  static String rating(num? value) {
+    if (value == null) return _missing;
+    final text = value.toStringAsFixed(2);
+    return text.endsWith('0') ? text.substring(0, text.length - 1) : text;
+  }
+
+  /// 3769 -> `3,769`.
+  static String count(num value) =>
+      NumberFormat.decimalPattern('en_IN').format(value);
 
   /// 1250 -> `1.3k`, 487 -> `487`.
   static String compactNumber(num value) {
@@ -9,9 +25,8 @@ class RatingFormat {
     return _trim(value);
   }
 
-  /// 8.6 -> `8.6%`, 36.0 -> `36%`.
-  static String percent(num pct) =>
-      pct % 1 == 0 ? '${pct.toInt()}%' : '${pct.toStringAsFixed(1)}%';
+  /// One decimal at most: 8.62 -> `8.6%`, 81.03 -> `81%`.
+  static String percent(num pct) => '${_trim(pct)}%';
 
   static String _trim(num v) {
     final s = v.toStringAsFixed(1);

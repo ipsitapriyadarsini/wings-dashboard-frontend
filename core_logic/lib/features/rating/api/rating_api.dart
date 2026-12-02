@@ -2,38 +2,78 @@ import 'package:core_flutter/core/network/enum/request_method.dart';
 import 'package:core_flutter/core/network/network_manager.dart';
 
 import '../../../url_constants/url_constants.dart';
+import '../../filters/screen/filter_home_screen/model/models.dart';
+import '../../filters/utils/selected_filter_ids.dart';
 import '../model/feedback_distribution.dart';
 import '../model/rating_insights.dart';
 
+/// The filters every rating API takes: the top-bar date range and the picked
+/// cities, companies and cafeterias.
+class RatingFilters {
+  /// A top-bar range key, e.g. `last_month`. Null leaves it to the API, which
+  /// uses yesterday.
+  final String? dateFilter;
+
+  /// Empty means no restriction.
+  final List<String> cityIds;
+  final List<String> companyIds;
+  final List<String> locationIds;
+
+  const RatingFilters({
+    this.dateFilter,
+    this.cityIds = const [],
+    this.companyIds = const [],
+    this.locationIds = const [],
+  });
+
+  factory RatingFilters.fromFilter(SelectedFilter filter) {
+    return RatingFilters(
+      dateFilter: filter.selectedDateFilterKey,
+      cityIds: filter.cityIds,
+      companyIds: filter.companyIds,
+      locationIds: filter.locationIds,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        if (dateFilter != null) 'date_filter': dateFilter,
+        if (cityIds.isNotEmpty) 'city_id': cityIds,
+        if (companyIds.isNotEmpty) 'company_id': companyIds,
+        if (locationIds.isNotEmpty) 'location_id': locationIds,
+      };
+}
+
+/// The rating screen's APIs. Each returns null when the request fails.
 class RatingApi {
   const RatingApi._();
 
-  static Future<RatingSummary?> fetchSummary({required String dateFilter}) =>
-      _post(URLConstants.wingsRatingSummary, {'date_filter': dateFilter},
-          RatingSummary.fromJson);
+  static Future<RatingSummary?> fetchSummary(RatingFilters filters) => _post(
+      URLConstants.wingsRatingSummary, filters.toJson(), RatingSummary.fromJson);
 
   static Future<FeedbackDistribution?> fetchDistribution(
-          {required String dateFilter}) =>
-      _post(URLConstants.wingsRatingDistribution, {'date_filter': dateFilter},
+          RatingFilters filters) =>
+      _post(URLConstants.wingsRatingDistribution, filters.toJson(),
           FeedbackDistribution.fromJson);
 
-  static Future<List<RatingIssue>?> fetchIssues({required String dateFilter}) =>
-      _post(URLConstants.wingsRatingIssues, {'date_filter': dateFilter},
-          RatingIssue.listFromJson);
+  static Future<List<RatingIssue>?> fetchIssues(RatingFilters filters) => _post(
+      URLConstants.wingsRatingIssues,
+      filters.toJson(),
+      RatingIssue.listFromJson);
 
-  static Future<List<RatingRankRow>?> fetchRankings({
-    required String dateFilter,
-    required String groupBy,
+  /// The ten best ([top]) or worst rated cafeterias or vendors.
+  static Future<RatingRanking?> fetchRankings(
+    RatingFilters filters, {
+    required bool byCafeteria,
     required bool top,
   }) =>
       _post(
         URLConstants.wingsRatingRankings,
         {
-          'date_filter': dateFilter,
-          'group_by': groupBy,
+          ...filters.toJson(),
+          'group_by': byCafeteria ? 'cafeteria' : 'vendor',
           'bucket': top ? 'top' : 'bottom',
         },
-        RatingRankRow.listFromJson,
+        RatingRanking.fromJson,
       );
 
   static Future<T?> _post<T>(

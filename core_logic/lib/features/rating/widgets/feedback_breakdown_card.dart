@@ -1,14 +1,15 @@
-import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
-import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
-import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
 import '../model/feedback_distribution.dart';
 import 'feedback_breakdown_donut.dart';
+import 'rating_chart_card.dart';
 
+/// How the ratings split across the five stars, as a donut around the
+/// average. On web the star legend is under the donut; [compact] is the
+/// phone size, with the legend beside it.
 class FeedbackBreakdownCard extends StatelessWidget {
   final FeedbackDistribution data;
   final bool compact;
@@ -19,48 +20,58 @@ class FeedbackBreakdownCard extends StatelessWidget {
     this.compact = false,
   });
 
+  /// The donut and its labels on web: 280 wide in a 344 card.
+  static const double _webChartWidth = 280;
+  static const double _webChartHeight = 218;
+  static const double _phoneChartHeight = 187;
+
   @override
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
-    final donutSize = compact ? 187.0 : 218.0;
-    return Container(
-      padding: EdgeInsets.fromLTRB(
-        compact ? Dimens.dimen_12 : Dimens.dimen_16,
-        compact ? Dimens.dimen_16 : Dimens.dimen_28,
-        compact ? Dimens.dimen_12 : Dimens.dimen_16,
-        compact ? Dimens.dimen_8 : Dimens.dimen_16,
+
+    return RatingChartCard(
+      title: strings.getText(key: 'feedback_breakdown'),
+      subtitle: strings.getText(key: 'feedback_breakdown_subtitle'),
+      compact: compact,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_16),
+        child: compact ? _buildPhone() : _buildWeb(),
       ),
-      decoration: BoxDecoration(
-        color: HBColors.whitePrimary,
-        border: Border.all(color: HBColors.grayHigh),
-        borderRadius:
-            BorderRadius.circular(compact ? Dimens.dimen_12 : Dimens.dimen_16),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HBTextView(
-            data: strings.getText(key: 'feedback_breakdown'),
-            style: compact
-                ? TextStyles.getSubHeadingS2Style()
-                : TextStyles.getHeadingH2Style(),
-            textColor: HBColors.blackHigh,
+    );
+  }
+
+  Widget _buildWeb() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: Dimens.getAdjustedDimen(_webChartWidth),
           ),
-          SizedBox(height: Dimens.dimen_2),
-          HBTextView(
-            data: strings.getText(key: 'feedback_breakdown_subtitle'),
-            style: compact
-                ? TextStyles.getBodyB6Style()
-                : TextStyles.getBodyB3Style(),
-            textColor: HBColors.blackMedium,
+          child: FeedbackBreakdownDonut(
+            data: data,
+            height: Dimens.getAdjustedDimen(_webChartHeight),
           ),
-          SizedBox(height: compact ? Dimens.dimen_20 : Dimens.dimen_28),
-          FeedbackBreakdownDonut(data: data, size: donutSize),
-          SizedBox(height: compact ? Dimens.dimen_12 : Dimens.dimen_8),
-          FeedbackBreakdownLegend(buckets: data.buckets),
-        ],
-      ),
+        ),
+        SizedBox(height: Dimens.dimen_8),
+        const FeedbackBreakdownLegend(),
+      ],
+    );
+  }
+
+  Widget _buildPhone() {
+    return Row(
+      children: [
+        Expanded(
+          child: FeedbackBreakdownDonut(
+            data: data,
+            height: Dimens.getAdjustedDimen(_phoneChartHeight),
+            compact: true,
+          ),
+        ),
+        SizedBox(width: Dimens.dimen_8),
+        const FeedbackBreakdownLegend(vertical: true),
+      ],
     );
   }
 }

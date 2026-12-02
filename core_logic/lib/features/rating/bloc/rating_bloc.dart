@@ -7,8 +7,8 @@ import '../model/rating_insights.dart';
 import 'rating_event.dart';
 import 'rating_state.dart';
 
-/// All-or-nothing load of the rating page's top sections. `restartable()` so a
-/// newer date filter cancels an older in-flight load.
+/// All-or-nothing load of the rating page's top sections. `restartable()` so
+/// newer filters cancel an older in-flight load.
 class RatingBloc extends Bloc<RatingEvent, RatingState> {
   RatingBloc() : super(const RatingInitial()) {
     on<RefreshRating>(_onRefresh, transformer: restartable());
@@ -20,9 +20,9 @@ class RatingBloc extends Bloc<RatingEvent, RatingState> {
   ) async {
     emit(const RatingLoading());
     final results = await Future.wait<Object?>([
-      RatingApi.fetchSummary(dateFilter: event.dateFilter),
-      RatingApi.fetchDistribution(dateFilter: event.dateFilter),
-      RatingApi.fetchIssues(dateFilter: event.dateFilter),
+      RatingApi.fetchSummary(event.filters),
+      RatingApi.fetchDistribution(event.filters),
+      RatingApi.fetchIssues(event.filters),
     ]);
     if (results.contains(null)) {
       emit(const RatingError());
