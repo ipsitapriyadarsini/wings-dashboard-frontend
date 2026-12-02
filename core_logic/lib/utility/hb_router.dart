@@ -131,9 +131,9 @@ class HBRouter {
             GoRoute(
               name: AppRoutes.attendance.name,
               path: AppRoutes.attendance.fullPath,
-              pageBuilder: (context, state) => 
-              _page(state, const AttendanceScreen()),
-              ),
+              pageBuilder: (context, state) =>
+                  _page(state, const AttendanceScreen()),
+            ),
             GoRoute(
               name: AppRoutes.checklist.name,
               path: AppRoutes.checklist.fullPath,

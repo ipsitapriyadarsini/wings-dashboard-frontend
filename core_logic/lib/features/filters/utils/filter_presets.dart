@@ -5,6 +5,8 @@ import '../screen/filter_home_screen/model/enums.dart';
 import '../screen/filter_home_screen/model/models.dart';
 import '../screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 
+/// Ready-made filter tabs. Screens compose the ones they need and pass the
+/// list to [FilterLauncher.open].
 class FilterPresets {
   FilterPresets._();
 
@@ -27,8 +29,6 @@ class FilterPresets {
 
   static FilterData cafeterias() => _checkboxList('cafeterias', ListType.cafe);
 
-  static FilterData vendors() => _checkboxList('vendors', ListType.vendor);
-
   /// Selected filters, date range, cities, companies and cafeterias.
   static List<FilterData> dateAndLocation() => [
         selectedFilters(),
@@ -36,12 +36,6 @@ class FilterPresets {
         cities(),
         companies(),
         cafeterias(),
-      ];
-
-  /// [dateAndLocation] plus vendors.
-  static List<FilterData> dateLocationAndVendor() => [
-        ...dateAndLocation(),
-        vendors(),
       ];
 
   static FilterData _checkboxList(String labelKey, ListType listType) =>

@@ -21,11 +21,6 @@ class FeatureImages {
 
   static final String documents = _getLocation('documents.svg');
   static final String documentsActive = _getLocation('documents-active.svg');
-  static final String documentsUnselected = documents;
-  static final String downloadIcon = _getLocation('download_icon.svg');
-  static final String chipCompany = _getLocation('chip_company.svg');
-  static final String chipCafeteria = _getLocation('chip_cafeteria.svg');
-  static final String chipVendor = _getLocation('chip_vendor.svg');
 
   static final String leaderboard = _getLocation('leaderboard.svg');
   static final String leaderboardActive =
@@ -34,9 +29,6 @@ class FeatureImages {
   static final String location = _getLocation('location.svg');
   static final String company = _getLocation('company.svg');
   static final String cafeteria = _getLocation('cafeteria.svg');
-  static final String siteManager = _getLocation('sm.svg');
-  static final String areaManager = _getLocation('am.svg');
-  static final String vendor = _getLocation('vender.svg');
 
   static final String bar = _getLocation('bar.svg');
   static final String disclaimer = _getLocation('disclaimer.svg');

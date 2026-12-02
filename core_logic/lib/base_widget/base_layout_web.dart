@@ -72,30 +72,22 @@ class BaseLayoutWeb extends StatelessWidget {
                 ),
               ),
               clipBehavior: Clip.antiAlias,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: Dimens.dimen_64,
-                  right: Dimens.dimen_64,
-                  top: Dimens.dimen_28,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    HBTextView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: Dimens.dimen_64,
+                      top: Dimens.dimen_28,
+                    ),
+                    child: HBTextView(
                       data: selectedRoute.pageTitle,
-                      style: TextStyles.getDisplayD4Style(),
+                      style: TextStyles.getDisplayD3Style(),
                       textColor: HBColors.blackHigh,
                     ),
-                    Expanded(
-                      child: ScrollConfiguration(
-                        behavior: ScrollConfiguration.of(
-                          context,
-                        ).copyWith(scrollbars: false),
-                        child: child,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  Expanded(child: child),
+                ],
               ),
             ),
           ),

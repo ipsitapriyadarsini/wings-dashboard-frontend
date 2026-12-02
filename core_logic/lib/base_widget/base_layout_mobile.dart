@@ -1,4 +1,6 @@
 import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
+import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
+import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
@@ -33,14 +35,13 @@ class BaseLayoutMobile extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: HBColors.whitePrimary,
-      appBar: _buildAppBar(selectedRoute),
+      appBar: _buildAppBar(),
       drawer: _MenuDrawer(selectedRoute: selectedRoute),
       body: child,
     );
   }
 
-  PreferredSizeWidget _buildAppBar(AppRoutes selectedRoute) {
-    final isDashboard = selectedRoute == AppRoutes.dashboard;
+  PreferredSizeWidget _buildAppBar() {
     return AppBar(
       backgroundColor: HBColors.whitePrimary,
       surfaceTintColor: HBColors.transparent,
@@ -49,25 +50,19 @@ class BaseLayoutMobile extends StatelessWidget {
       centerTitle: false,
       titleSpacing: 0,
       leading: Builder(
-        builder: (context) => isDashboard
-            ? IconButton(
-                icon: const Icon(Icons.menu, color: HBColors.purplePrimary),
-                onPressed: () => Scaffold.of(context).openDrawer(),
-              )
-            : IconButton(
-                icon: const Icon(
-                  Icons.arrow_back,
-                  color: HBColors.purplePrimary,
-                ),
-                onPressed: () => context.go(AppRoutes.dashboard.fullPath),
-              ),
+        builder: (context) => IconButton(
+          icon: const Icon(Icons.menu, color: HBColors.purplePrimary),
+          onPressed: () => Scaffold.of(context).openDrawer(),
+        ),
       ),
       title: HBTextView(
-        data: isDashboard
-            ? inject<StringManager>().getText(key: 'wings_app_name')
-            : selectedRoute.pageTitle,
+        data: inject<StringManager>().getText(key: 'wings_app_name'),
         style: TextStyles.getHeadingH2Style(),
         textColor: HBColors.blackHigh,
+      ),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: const Separator(separatorType: SeparatorType.single),
       ),
     );
   }
