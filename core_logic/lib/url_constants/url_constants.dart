@@ -95,4 +95,5 @@ class URLConstants {
   static const String documentList = "api/v3/admin_app/list-documents";
   static const String wingsDocumentsSummary =
       'api/v3/wings/documents_summary';
+  static const String leaderboard = "api/v3/wings/sm_leaderboard";
 }

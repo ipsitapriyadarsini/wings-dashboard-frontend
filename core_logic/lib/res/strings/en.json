@@ -106,6 +106,8 @@
   "entries_per_page": "entries/page",
   "wings_app_name": "Wings",
   "sm_score": "SM Score",
+  "no_leaderboard_data": "No leaderboard data available",
+  "total_rostered_days": "Total Rostered Days",
   "am_message":"Area Manager metrics are based on the combined attendance data from Site Managers linked to each Area Manager. This view is for easy access and does not reflect individual performance.",
   "feedback_breakdown": "Feedback Breakdown",
   "feedback_breakdown_subtitle": "Distribution of feedback count by rating along with average rating.",
