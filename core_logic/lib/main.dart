@@ -4,6 +4,7 @@ import 'package:core_flutter/core/res/dimens/dimens.dart' as dimen;
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
+import 'features/utils/platform_specific_import/platform_admin_session.dart';
 import 'features/utils/platform_specific_import/platform_url_strategy.dart';
 import 'url_constants/url_constants.dart';
 import 'utility/hb_router.dart';
@@ -17,9 +18,23 @@ Future<void> entry() async {
   await setupSharedPreferenceInjection(setEmptyPrefix: true);
   await setupLibraryInjection();
   await setupLocalInjection();
+
+  ApiConfig.init(
+    session: readAdminSession(),
+    hostBaseUrl: currentHostBaseUrl(),
+  );
+  if (ApiConfig.accessToken == null) {
+    // Not logged in to the admin app on this domain.
+    if (redirectToAdminLogin()) return;
+    debugPrint('Wings Dashboard: no admin login found. For local runs pass '
+        '--dart-define=WINGS_DEV_ACCESS_TOKEN=<RC token>.');
+  }
+
   await setupNetworkInjection(
     baseUrl: ApiConfig.baseUrl,
     headers: ApiConfig.headers,
+    // The admin login expired or was revoked (401).
+    onLogout: redirectToAdminLogin,
   );
   runApp(const CoreLogicApp());
 }
