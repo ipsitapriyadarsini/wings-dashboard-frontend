@@ -1,12 +1,14 @@
 
 import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
+import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
+import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_bloc.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_event.dart';
 import 'package:core_logic/features/leaderboard/bloc/leaderboard_state.dart';
-import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
+// import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
 import 'package:core_logic/features/leaderboard/repo/leaderboard_repository.dart';
 import 'package:core_logic/features/leaderboard/widget/leaderboard_mobile_display_card_widget.dart';
 import 'package:core_logic/features/leaderboard/widget/leaderboard_rank.dart';
@@ -37,6 +39,7 @@ class _LeaderboardScreenContent extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isWeb = AppUtils.isWebView(context);
+    final strings = inject<StringManager>();
 
     return BlocBuilder<LeaderboardBloc, LeaderboardState>(
       builder: (context, state) {
@@ -74,7 +77,7 @@ class _LeaderboardScreenContent extends StatelessWidget {
           if (state.leaderboardData.isEmpty) {
             return Center(
               child: HBTextView(
-                data: 'No leaderboard data available',
+                data: strings.getText(key: 'no_leaderboard_data'),
                 style: TextStyles.getSubHeadingS1Style(),
                 textColor: HBColors.blackMedium,
                 textAlignment: TextAlign.center,
