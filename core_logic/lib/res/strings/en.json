@@ -33,6 +33,7 @@
   "locations": "Locations",
   "success": "Success",
   "unable_to_fetch_data": "Unable to fetch data",
+  "try_again": "Try Again",
   "document_repository": "Document Repository",
   "documents_repository_title": "Documents Repository",
   "search_any_document": "Search any document..",

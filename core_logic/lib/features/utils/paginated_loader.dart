@@ -65,6 +65,14 @@ class PaginatedLoader<T> extends ChangeNotifier {
     loadNext();
   }
 
+  /// Asks again for the page whose request failed; the loaded items stay.
+  void retry() {
+    if (!_failed) return;
+    _failed = false;
+    _hasMore = true;
+    loadNext();
+  }
+
   Future<void> loadNext() async {
     if (_isLoading || !_hasMore) return;
 
