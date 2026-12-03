@@ -1,37 +1,58 @@
-import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
-import 'package:core_logic/features/leaderboard/widget/Leaderboard_rank_indicator_widget.dart';
-import 'package:core_logic/features/utils/app_utils.dart';
 import 'package:flutter/material.dart';
-import '../model/leaderboard_model.dart';
 
+import '../model/leaderboard_model.dart';
+import 'leaderboard_mobile_display_card_widget.dart';
+import 'leaderboard_rank_indicator_widget.dart';
+import 'leaderboard_web_display_card_widget.dart';
+
+/// The board: one row per site manager, best rank first. Each row has its
+/// rank on a rail at the left, joined to the next rank by a line, and the
+/// site manager's card beside it. [compact] is the phone layout.
 class LeaderboardRank extends StatelessWidget {
-  final List<Widget> cards;
-  final Map<int, Color>? levelColors;
+  /// The narrowest the list can be and still fit the web card.
+  static const double wideMinWidth = 560;
+
   final List<Rows> leaderboardData;
+  final bool compact;
 
   const LeaderboardRank({
-    super.key, 
-    required this.cards, 
-    this.levelColors, 
+    super.key,
     required this.leaderboardData,
+    this.compact = false,
   });
+
+  /// The line between two neighbouring ranks: deeper while both are in the
+  /// top three.
+  Color _lineColor(Rows above, Rows below) =>
+      RankIndicatorWidget.isTop(above.rank) &&
+              RankIndicatorWidget.isTop(below.rank)
+          ? RankIndicatorWidget.topColor
+          : RankIndicatorWidget.otherColor;
 
   @override
   Widget build(BuildContext context) {
-    final isWeb = AppUtils.isWebView(context);
+    final rows = leaderboardData;
+    final last = rows.length - 1;
+
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
       children: [
-        for (var i = 0; i < cards.length; i++) ...[
-          if (i > 0) _RailJoin(isWeb: isWeb),
-          _LevelRow(
-            level: i + 1,
-            isLast: i == cards.length - 1,
-            isWeb: isWeb,
-            card: cards[i],
-            backgroundColor: levelColors?[i + 1],
-            leaderboardData: leaderboardData[i],
+        for (var i = 0; i < rows.length; i++) ...[
+          if (i > 0)
+            SizedBox(
+              width: RankIndicatorWidget.width(compact: compact),
+              height: Dimens.dimen_16,
+              child: Center(
+                child: _RailLine(color: _lineColor(rows[i - 1], rows[i])),
+              ),
+            ),
+          _RankRow(
+            row: rows[i],
+            compact: compact,
+            lineAbove: i > 0 ? _lineColor(rows[i - 1], rows[i]) : null,
+            lineBelow: i < last ? _lineColor(rows[i], rows[i + 1]) : null,
           ),
         ],
       ],
@@ -39,92 +60,71 @@ class LeaderboardRank extends StatelessWidget {
   }
 }
 
-class _LevelRow extends StatelessWidget {
-  final int level;
-  final bool isLast;
-  final bool isWeb;
-  final Widget card;
-  final Color? backgroundColor;
-  final Rows leaderboardData;
+/// A rank on the rail and its card. The rail line carries on above and below
+/// the rank, towards its neighbours.
+class _RankRow extends StatelessWidget {
+  final Rows row;
+  final bool compact;
 
-  const _LevelRow({
-    required this.level,
-    required this.isLast,
-    required this.isWeb,
-    required this.card,
-    this.backgroundColor,
-    required this.leaderboardData,
+  /// Colour of the line towards the rank above, null for the first row.
+  final Color? lineAbove;
+
+  /// Colour of the line towards the rank below, null for the last row.
+  final Color? lineBelow;
+
+  const _RankRow({
+    required this.row,
+    required this.compact,
+    required this.lineAbove,
+    required this.lineBelow,
   });
 
   @override
   Widget build(BuildContext context) {
+    final gap = SizedBox(height: Dimens.dimen_4);
+
+    final rail = SizedBox(
+      width: RankIndicatorWidget.width(compact: compact),
+      child: Column(
+        children: [
+          Expanded(child: _stub(lineAbove)),
+          gap,
+          RankIndicatorWidget(rank: row.rank, compact: compact),
+          gap,
+          Expanded(child: _stub(lineBelow)),
+        ],
+      ),
+    );
+
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: compact ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          SizedBox(
-            width: isWeb ? Dimens.dimen_48 : Dimens.dimen_32,
-            child: Column(
-              children: [
-                RankIndicatorWidget(
-                    level: level, 
-                    backgroundColor: backgroundColor,
-                    leaderboardData: leaderboardData,
-                  ),
-                if (!isLast) ...[
-                  SizedBox(height: Dimens.dimen_4),
-                  Expanded(
-                    child: Center(
-                      child: _RailLine(isWeb: isWeb, level: level)
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          SizedBox(width: isWeb ? Dimens.dimen_12 : Dimens.dimen_8),
-          Expanded(child: card),
+          rail,
+          SizedBox(width: Dimens.dimen_12),
+          if (compact)
+            Expanded(
+              child: LeaderboardMobileDisplayCardWidget(leaderboardData: row),
+            )
+          else
+            LeaderboardWebDisplayCardWidget(leaderboardData: row),
         ],
       ),
     );
   }
-}
 
-class _RailJoin extends StatelessWidget {
-  final bool isWeb;
-
-  const _RailJoin({required this.isWeb});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        SizedBox(
-          width: isWeb ? Dimens.dimen_48 : Dimens.dimen_32,
-          height: isWeb ? Dimens.dimen_28 : Dimens.dimen_16,
-          child: Center(child: _RailLine(isWeb: isWeb)),
-        ),
-      ],
-    );
-  }
+  Widget _stub(Color? color) =>
+      color == null ? const SizedBox.shrink() : _RailLine(color: color);
 }
 
 class _RailLine extends StatelessWidget {
-  final bool isWeb;
-  final int? level;
+  final Color color;
 
-  const _RailLine({
-    required this.isWeb,
-    this.level,
-  });
+  const _RailLine({required this.color});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: isWeb? Dimens.dimen_2 : Dimens.dimen_1,
-      color: level == 2
-          ? HBColors.yellowPrimary.withValues(alpha: 0.6)
-          : HBColors.yellowPrimary,
-    );
+    return Center(child: Container(width: Dimens.dimen_2, color: color));
   }
 }

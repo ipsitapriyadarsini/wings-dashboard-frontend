@@ -1,3 +1,3 @@
-sealed class LeaderboardEvent{}
+sealed class LeaderboardEvent {}
 
-class FetchLeaderboard extends LeaderboardEvent{}
+class FetchLeaderboard extends LeaderboardEvent {}

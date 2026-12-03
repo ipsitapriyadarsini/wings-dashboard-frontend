@@ -1,4 +1,3 @@
-
 import 'package:core_flutter/core/network/failure/failure.dart';
 import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
 
@@ -9,10 +8,10 @@ class LeaderboardInitial extends LeaderboardState {}
 class LeaderboardLoading extends LeaderboardState {}
 
 class LeaderboardLoaded extends LeaderboardState {
+  /// The site managers on the board, best rank first.
   final List<Rows> leaderboardData;
-  final Labels? labels;
 
-  LeaderboardLoaded(this.leaderboardData, {this.labels});
+  LeaderboardLoaded(this.leaderboardData);
 }
 
 class LeaderboardError extends LeaderboardState {

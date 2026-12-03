@@ -1,7 +1,7 @@
 import 'package:core_logic/features/leaderboard/model/leaderboard_model.dart';
-import 'package:core_logic/features/leaderboard/model/leaderboard_params.dart';
 import 'package:core_logic/features/leaderboard/repo/leaderboard_repository.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import 'leaderboard_event.dart';
 import 'leaderboard_state.dart';
 
@@ -18,20 +18,16 @@ class LeaderboardBloc extends Bloc<LeaderboardEvent, LeaderboardState> {
   ) async {
     emit(LeaderboardLoading());
 
-    final result = await repository.getLeaderboard(const LeaderboardRequestParams());
+    final result = await repository.getLeaderboard();
 
     result.fold(
-      (failure) {
-        emit(LeaderboardError(failure));
-      },
+      (failure) => emit(LeaderboardError(failure)),
       (response) {
-        final leaderboardResponse =
-            LeaderboardResponse.fromJson(response.response.data);
-        final data = leaderboardResponse.data;
-
-        emit(
-          LeaderboardLoaded(data?.rows ?? const <Rows>[],labels: data?.labels),
-        );
+        final data = response.response.data;
+        final json =
+            data is Map ? data.cast<String, dynamic>() : <String, dynamic>{};
+        final rows = LeaderboardResponse.fromJson(json).data?.rows;
+        emit(LeaderboardLoaded(rows ?? const <Rows>[]));
       },
     );
   }

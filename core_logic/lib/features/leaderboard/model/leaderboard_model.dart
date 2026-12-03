@@ -1,4 +1,6 @@
-
+/// The `wings/sm_leaderboard` API. The screen shows each row's rank, name,
+/// rostered days and grade; the week, the message and the rank movement are
+/// read but not shown, as the design has no place for them yet.
 class LeaderboardResponse {
   final LeaderboardData? data;
   final bool? cacheData;
@@ -10,9 +12,7 @@ class LeaderboardResponse {
 
   factory LeaderboardResponse.fromJson(Map<String, dynamic> json) {
     return LeaderboardResponse(
-      data: json['data'] != null
-          ? LeaderboardData.fromJson(json['data'])
-          : null,
+      data: _map(json['data'], LeaderboardData.fromJson),
       cacheData: json['cache_data'],
     );
   }
@@ -24,7 +24,6 @@ class LeaderboardData {
   final String? nextUpdateOn;
   final String? message;
   final List<Rows>? rows;
-  final Labels? labels;
 
   LeaderboardData({
     this.week,
@@ -32,22 +31,19 @@ class LeaderboardData {
     this.nextUpdateOn,
     this.message,
     this.rows,
-    this.labels,
   });
 
   factory LeaderboardData.fromJson(Map<String, dynamic> json) {
     return LeaderboardData(
-      week: json['week'] != null
-          ? Week.fromJson(json['week'])
-          : null,
+      week: _map(json['week'], Week.fromJson),
       lastUpdatedOn: json['last_updated_on'],
       nextUpdateOn: json['next_update_on'],
       message: json['message'],
-      rows: json['rows'] != null
-          ? (json['rows'] as List).map((e) => Rows.fromJson(e)).toList()
-          : null,
-      labels: json['labels'] != null
-          ? Labels.fromJson(json['labels'])
+      rows: json['rows'] is List
+          ? (json['rows'] as List)
+              .whereType<Map>()
+              .map((e) => Rows.fromJson(e.cast<String, dynamic>()))
+              .toList()
           : null,
     );
   }
@@ -94,9 +90,7 @@ class Rows {
       name: json['name']?.toString(),
       totalRosters: json['total_rosters']?.toInt(),
       grade: json['grade']?.toString(),
-      movement: json['movement'] != null
-          ? Movement.fromJson(json['movement'])
-          : null,
+      movement: _map(json['movement'], Movement.fromJson),
     );
   }
 }
@@ -118,31 +112,6 @@ class Movement {
   }
 }
 
-class Labels {
-  final String? rank;
-  final String? userId;
-  final String? name;
-  final String? totalRosters;
-  final String? grade;
-  final String? movement;
-
-  Labels({
-    this.rank,
-    this.userId,
-    this.name,
-    this.totalRosters,
-    this.grade,
-    this.movement,
-  });
-
-  factory Labels.fromJson(Map<String, dynamic> json) {
-    return Labels(
-      rank: json['rank']?.toString(),
-      userId: json['user_id']?.toString(),
-      name: json['name']?.toString(),
-      totalRosters: json['total_rosters']?.toString(),
-      grade: json['grade']?.toString(),
-      movement: json['movement']?.toString(),
-    );
-  }
-}
+/// [parse] of [value] when it is a JSON object, else null.
+T? _map<T>(dynamic value, T Function(Map<String, dynamic> json) parse) =>
+    value is Map ? parse(value.cast<String, dynamic>()) : null;
