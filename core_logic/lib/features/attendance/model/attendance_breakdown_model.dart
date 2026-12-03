@@ -9,6 +9,8 @@ class AttendanceBreakdownModel extends Equatable {
   final String sortBy;
   final String sortDir;
   final int total;
+
+  /// True when there are more than ten rows, so a bottom ten exists too.
   final bool split;
   final List<AttendanceBreakdownRow> rows;
   final Map<String, dynamic> labels;
@@ -76,7 +78,9 @@ class AttendanceBreakdownRow extends Equatable {
   final String? name;
   final int totalRosters;
   final int presentRosters;
-  final double attendancePct;
+  final double? attendancePct;
+
+  /// Null when nobody was present to be on time or late.
   final double? punctualityPct;
 
   const AttendanceBreakdownRow({
@@ -96,10 +100,8 @@ class AttendanceBreakdownRow extends Equatable {
       name: json['name']?.toString(),
       totalRosters: (json['total_rosters'] as num?)?.toInt() ?? 0,
       presentRosters: (json['present_rosters'] as num?)?.toInt() ?? 0,
-      attendancePct:
-          (json['attendance_pct'] as num?)?.toDouble() ?? 0.0,
-      punctualityPct:
-          (json['punctuality_pct'] as num?)?.toDouble(),
+      attendancePct: (json['attendance_pct'] as num?)?.toDouble(),
+      punctualityPct: (json['punctuality_pct'] as num?)?.toDouble(),
     );
   }
 

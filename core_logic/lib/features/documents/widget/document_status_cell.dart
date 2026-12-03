@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 
 import 'package:core_logic/features/documents/model/document_entry.dart';
 
+/// How long a document is still valid: "Valid", "Expiring in 11 days" or
+/// "Expired 12 days overdue", in the status's colour. On web the detail sits
+/// under the status; on a phone they share one line.
 class DocumentStatusCell extends StatelessWidget {
   final DocumentEntry entry;
   final bool isWeb;
@@ -22,6 +25,7 @@ class DocumentStatusCell extends StatelessWidget {
     final String status;
     final String detail;
     final Color color;
+
     if (daysUntilExpiry == null) {
       status = '--';
       detail = '';
@@ -34,47 +38,55 @@ class DocumentStatusCell extends StatelessWidget {
     } else if (daysUntilExpiry <= 30) {
       status = 'Expiring';
       detail = 'in $daysUntilExpiry ${daysUntilExpiry == 1 ? 'day' : 'days'}';
-      color = HBColors.yellowPrimary;
+      color = HBColors.orangePrimary;
     } else {
       status = 'Valid';
       detail = '';
       color = HBColors.purplePrimary;
     }
 
-    final statusWidgets = [
-      HBTextView(
-        data: status,
-        style: isWeb
-            ? TextStyles.getButtonTextSmallStyle()
-            : TextStyles.getBodyB5Style(),
-        textColor: color,
-      ),
-      if (detail.isNotEmpty)
-        HBTextView(
-          data: detail,
-          style:
-              isWeb ? TextStyles.getBodyB5Style() : TextStyles.getBodyB6Style(),
-          textColor: color,
-          maxLines: 1,
-          textOverflow: TextOverflow.ellipsis,
-        ),
-    ];
+    final statusText = HBTextView(
+      data: status,
+      style: isWeb
+          ? TextStyles.getButtonTextSmallStyle()
+          : TextStyles.getBodyB5Style(),
+      textColor: color,
+      maxLines: 1,
+      textOverflow: TextOverflow.ellipsis,
+    );
+    if (detail.isEmpty) return statusText;
+
+    final detailText = HBTextView(
+      data: detail,
+      style: isWeb ? TextStyles.getBodyB5Style() : TextStyles.getBodyB6Style(),
+      textColor: color,
+      maxLines: 1,
+      textOverflow: TextOverflow.ellipsis,
+    );
 
     if (!isWeb) {
       return Row(
         children: [
-          for (var index = 0; index < statusWidgets.length; index++) ...[
-            if (index > 0) SizedBox(width: Dimens.dimen_4),
-            statusWidgets[index],
-          ],
+          statusText,
+          SizedBox(width: Dimens.dimen_3),
+          Flexible(child: detailText),
         ],
       );
     }
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: statusWidgets,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        statusText,
+        SizedBox(height: Dimens.dimen_2),
+        // "124 days overdue" is a little wider than the column: scaled down
+        // to fit rather than cut.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: detailText,
+        ),
+      ],
     );
   }
 }

@@ -6,359 +6,224 @@ import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
-import 'package:core_logic/base_widget/selectable_on_web.dart';
-import 'package:core_logic/features/attendance/model/attendance_breakdown_model.dart';
-import 'package:core_logic/features/utils/feature_images.dart';
 import 'package:flutter/material.dart';
 
+import '../../../base_widget/selectable_on_web.dart';
+import '../../dashboard/utils/score_format.dart';
+import '../../dashboard/widgets/panel_frame.dart';
+import '../../dashboard/widgets/titled_panel.dart';
+import '../../utils/feature_images.dart';
+import '../model/attendance_breakdown_model.dart';
+import 'attendance_parts.dart';
+
+/// One attendance table on web: the title and the Top / Bottom switch above
+/// a framed table of up to ten rows.
 class AttendanceTableWidget extends StatelessWidget {
   final AttendanceBreakdownModel ranking;
   final String title;
+  final String iconPath;
+
+  /// Heading of the name column.
+  final String nameHeader;
+
+  /// Shown between the title and the table, e.g. how to read the figures.
+  final String? note;
   final ValueChanged<String> onBucketChanged;
+
+  /// Called with `attendance` or `punctuality` when that heading is tapped.
   final ValueChanged<String> onSortChanged;
 
   const AttendanceTableWidget({
     super.key,
     required this.ranking,
     required this.title,
+    required this.iconPath,
+    required this.nameHeader,
+    this.note,
     required this.onBucketChanged,
     required this.onSortChanged,
   });
 
-  bool get _hasTopAndBottomGroups => ranking.split && ranking.total > 10;
-
-  bool get _showTop10 => ranking.bucket == 'top';
-
-  String _label(String key, String fallback) =>
-      ranking.labels[key]?.toString() ?? fallback;
-
   @override
   Widget build(BuildContext context) {
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(height: Dimens.dimen_56),
         Row(
           children: [
             Expanded(
-              child: Row(
-                children: [
-                  HBImages.getLocalSVGImage(
-                    _groupIcon,
-                    context,
-                    width: Dimens.dimen_28,
-                    height: Dimens.dimen_28,
-                  ),
-                  SizedBox(width: Dimens.dimen_8),
-                  HBTextView(
-                    data: title,
-                    style: TextStyles.getHeadingH2Style(),
-                    textColor: HBColors.blackHigh,
-                  ),
-                ],
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: SectionTitle(iconPath: iconPath, title: title),
               ),
             ),
-            if (_hasTopAndBottomGroups)
-              Container(
-                padding: EdgeInsets.all(Dimens.dimen_4),
-                decoration: BoxDecoration(
-                  color: HBColors.secondaryBackground,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: HBColors.grayHigh,
-                    width: Dimens.dimen_1,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    _buildToggle('Top 10', true),
-                    SizedBox(width: Dimens.dimen_8),
-                    _buildToggle('Bottom 10', false),
-                  ],
-                ),
+            if (ranking.split) ...[
+              SizedBox(width: Dimens.dimen_12),
+              AttendanceBucketTabs(
+                bucket: ranking.bucket,
+                onChanged: onBucketChanged,
               ),
+            ],
           ],
         ),
-        if (ranking.groupBy == 'area_manager') ...[
+        if (note != null) ...[
           SizedBox(height: Dimens.dimen_12),
-          _buildMessage(context),
+          _buildNote(context, note!),
         ],
         SizedBox(height: Dimens.dimen_12),
-        Container(
-          padding: EdgeInsets.all(Dimens.dimen_12),
-          decoration: BoxDecoration(
-            color: HBColors.secondaryBackground,
-            border: Border.all(
-              color: HBColors.grayHigh,
-              width: Dimens.dimen_1,
-            ),
-            borderRadius: BorderRadius.circular(Dimens.dimen_12),
-          ),
+        PanelFrame(
           child: ranking.rows.isEmpty
-              ? Padding(
-                  padding: EdgeInsets.all(Dimens.dimen_16),
-                  child: HBTextView(
-                    data: inject<StringManager>().getText(key: 'no_results'),
-                    style: TextStyles.getSubHeadingS2Style(),
-                    textColor: HBColors.blackHigh,
-                  ),
-                )
-              : Container(
-                  padding: EdgeInsets.only(bottom: Dimens.dimen_2),
-                  decoration: BoxDecoration(
-                    color: HBColors.whitePrimary,
-                    border: Border.all(
-                      color: HBColors.grayHigh,
-                      width: Dimens.dimen_1,
+              ? _buildEmpty()
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _buildHeader(),
+                    SelectableOnWeb(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < ranking.rows.length; i++)
+                            _buildRow(i, ranking.rows[i]),
+                        ],
+                      ),
                     ),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildHeader(),
-                      SelectableOnWeb(child: _buildRows()),
-                    ],
-                  ),
+                  ],
                 ),
         ),
       ],
     );
   }
 
-  String get _groupIcon {
-    switch (ranking.groupBy) {
-      case 'cafeteria':
-        return FeatureImages.cafeteria;
-      case 'site_manager':
-        return FeatureImages.siteManager;
-      case 'area_manager':
-        return FeatureImages.areaManager;
-      default:
-        return FeatureImages.attendance;
-    }
+  Widget _buildHeader() {
+    final strings = inject<StringManager>();
+    final style = TextStyles.getSubHeadingS2Style();
+
+    Widget sortable(String key, String sortBy) => HbGestureDetector(
+          onTap: () => onSortChanged(sortBy),
+          child: _text(strings.getText(key: key), style, HBColors.blackHigh,
+              align: TextAlign.right),
+        );
+
+    return _buildCells(
+      index: _text('#', style, HBColors.blackHigh),
+      name: _text(nameHeader, style, HBColors.blackHigh),
+      attendance: sortable('attendance', 'attendance'),
+      punctuality: sortable('punctuality', 'punctuality'),
+    );
   }
 
-  Widget _buildHeader() {
+  Widget _buildRow(int index, AttendanceBreakdownRow row) {
+    final style = TextStyles.getSubHeadingS3Style();
+
+    return _buildCells(
+      // Grey and white rows alternate, starting with grey.
+      color: index.isEven ? HBColors.secondaryBackground : null,
+      index: _text('${index + 1}.', style, HBColors.blackMedium),
+      name: _text(attendanceRowName(row), style, HBColors.blackMedium,
+          maxLines: 2),
+      attendance: _text(
+        ScoreFormat.percent(row.attendancePct),
+        style,
+        HBColors.blackMedium,
+        align: TextAlign.right,
+      ),
+      punctuality: _text(
+        ScoreFormat.percent(row.punctualityPct),
+        TextStyles.getSubHeadingS2Style(),
+        HBColors.blackHigh,
+        align: TextAlign.right,
+      ),
+    );
+  }
+
+  /// One table line with the four cells in their columns.
+  Widget _buildCells({
+    required Widget index,
+    required Widget name,
+    required Widget attendance,
+    required Widget punctuality,
+    Color? color,
+  }) {
+    final gap = SizedBox(width: Dimens.dimen_36);
+
     return Container(
-      height: 40,
-      decoration: BoxDecoration(
-        color: HBColors.primaryBackground,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(7),
-        ),
+      color: color,
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.dimen_16,
+        vertical: Dimens.dimen_12,
       ),
       child: Row(
         children: [
-          _buildStaticHeader('#', flex: 1, alignment: Alignment.centerLeft),
-          _buildStaticHeader(_label('name', 'Name'),
-              flex: 8, alignment: Alignment.centerLeft),
-          _buildSortableHeader(
-            _label('attendance_pct', 'Attendance'),
-            'attendance',
-          ),
-          _buildSortableHeader(
-            _label('punctuality_pct', 'Punctuality'),
-            'punctuality',
-          ),
+          SizedBox(width: Dimens.dimen_24, child: index),
+          gap,
+          Expanded(child: name),
+          gap,
+          SizedBox(width: Dimens.dimen_100, child: attendance),
+          gap,
+          SizedBox(width: Dimens.dimen_100, child: punctuality),
         ],
       ),
     );
   }
 
-  Widget _buildStaticHeader(
-    String label, {
-    required int flex,
-    required Alignment alignment,
+  Widget _text(
+    String data,
+    TextStyle style,
+    Color color, {
+    TextAlign align = TextAlign.left,
+    int maxLines = 1,
   }) {
-    return Expanded(
-      flex: flex,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_16,
-          vertical: Dimens.dimen_12,
-        ),
-        child: Align(
-          alignment: alignment,
-          child: HBTextView(
-            data: label,
-            style: TextStyles.getSubHeadingS2Style(),
-            textColor: HBColors.blackHigh,
-          ),
-        ),
+    return HBTextView(
+      data: data,
+      style: style,
+      textColor: color,
+      textAlignment: align,
+      maxLines: maxLines,
+      textOverflow: TextOverflow.ellipsis,
+    );
+  }
+
+  Widget _buildEmpty() {
+    return Padding(
+      padding: EdgeInsets.all(Dimens.dimen_16),
+      child: HBTextView(
+        data: inject<StringManager>().getText(key: 'no_results'),
+        style: TextStyles.getSubHeadingS3Style(),
+        textColor: HBColors.blackMedium,
       ),
     );
   }
 
-  Widget _buildSortableHeader(String label, String metric) {
-    return Expanded(
-      flex: 2,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_16,
-          vertical: Dimens.dimen_12,
-        ),
-        child: Align(
-          alignment: Alignment.centerRight,
-          child: HbGestureDetector(
-            onTap: () => onSortChanged(metric),
+  Widget _buildNote(BuildContext context, String text) {
+    return Container(
+      padding: EdgeInsets.symmetric(
+        horizontal: Dimens.dimen_12,
+        vertical: Dimens.dimen_8,
+      ),
+      decoration: BoxDecoration(
+        color: HBColors.purpleSecondary,
+        borderRadius: BorderRadius.circular(Dimens.dimen_8),
+      ),
+      child: Row(
+        children: [
+          HBImages.getLocalSVGImage(
+            FeatureImages.info,
+            context,
+            width: Dimens.dimen_16,
+            height: Dimens.dimen_16,
+          ),
+          SizedBox(width: Dimens.dimen_4),
+          Expanded(
             child: HBTextView(
-              data: label,
-              style: TextStyles.getSubHeadingS2Style(),
+              data: text,
+              style: TextStyles.getBodyB3Style(),
               textColor: HBColors.blackHigh,
             ),
           ),
-        ),
+        ],
       ),
-    );
-  }
-
-  Widget _buildRows() {
-    return Column(
-      children: ranking.rows.asMap().entries.map((entry) {
-        final index = entry.key;
-        final row = entry.value;
-        return Container(
-          color: index.isEven
-              ? HBColors.secondaryBackground
-              : HBColors.primaryBackground,
-          child: Row(
-            children: [
-              _buildCell('${index + 1}', flex: 1, alignment: TextAlign.left),
-              _buildCell(
-                row.name == null || row.name!.trim().isEmpty ? '--' : row.name!,
-                flex: 8,
-                alignment: TextAlign.left,
-              ),
-              _buildCell(
-                '${_formatPercent(row.attendancePct)}%',
-                flex: 2,
-                alignment: TextAlign.right,
-              ),
-              _buildCellPunctuality(
-                row.punctualityPct == null
-                    ? '--'
-                    : '${_formatPercent(row.punctualityPct!)}%',
-                flex: 2,
-                alignment: TextAlign.right,
-              ),
-            ],
-          ),
-        );
-      }).toList(),
-    );
-  }
-
-  Widget _buildCell(
-    String value, {
-    required int flex,
-    required TextAlign alignment,
-  }) {
-    return Expanded(
-      flex: flex,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_16,
-          vertical: Dimens.dimen_12,
-        ),
-        child: HBTextView(
-          textAlignment: alignment,
-          data: value,
-          style: TextStyles.getSubHeadingS3Style(),
-          textColor: HBColors.blackMedium,
-          textOverflow: TextOverflow.ellipsis,
-          maxLines: 2,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildCellPunctuality(
-    String value, {
-    required int flex,
-    required TextAlign alignment,
-  }) {
-    return Expanded(
-      flex: flex,
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_16,
-          vertical: Dimens.dimen_12,
-        ),
-        child: HBTextView(
-          textAlignment: alignment,
-          data: value,
-          style: TextStyles.getSubHeadingS2Style(),
-          textColor: HBColors.blackHigh,
-          textOverflow: TextOverflow.ellipsis,
-          maxLines: 2,
-        ),
-      ),
-    );
-  }
-
-  String _formatPercent(double value) =>
-      value == value.roundToDouble() ? value.toInt().toString() : '$value';
-
-  Widget _buildToggle(String label, bool isTop10) {
-    final selected = _showTop10 == isTop10;
-
-    return HbGestureDetector(
-      onTap: () {
-        if (!selected) onBucketChanged(isTop10 ? 'top' : 'bottom');
-      },
-      child: Container(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_10,
-          vertical: Dimens.dimen_6,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? HBColors.purpleSecondary
-              : HBColors.secondaryBackground,
-          border: Border.all(
-            color: selected
-                ? HBColors.purplePrimary
-                : HBColors.secondaryBackground,
-            width: Dimens.dimen_0_5,
-          ),
-          borderRadius: BorderRadius.circular(24),
-        ),
-        child: HBTextView(
-          data: label,
-          style: TextStyles.getBodyB1Style(),
-          textColor: selected ? HBColors.purplePrimary : HBColors.blackLow,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMessage(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-                  color: HBColors.purpleSecondary,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-        padding: EdgeInsets.all(Dimens.dimen_8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            HBImages.getLocalSVGImage(
-              FeatureImages.info,
-              context,
-              width: Dimens.dimen_16,
-              height: Dimens.dimen_16,
-            ),
-            SizedBox(width: Dimens.dimen_4),
-            Expanded(
-              child: HBTextView(
-                data: inject<StringManager>().getText(key: 'am_message'),
-                style: TextStyles.getBodyB3Style(),
-                textColor: HBColors.blackHigh,
-              ),
-            ),
-          ],
-        ),
-     
     );
   }
 }

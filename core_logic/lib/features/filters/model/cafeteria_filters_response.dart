@@ -1,5 +1,4 @@
 import 'applied_date_filter.dart';
-import 'date_filter_option.dart';
 
 class CafeteriaFiltersResponse {
   final CafeteriaFiltersData? data;
@@ -11,7 +10,6 @@ class CafeteriaFiltersResponse {
   final String lastSyncedAt;
   final String nextSyncAt;
   final AppliedDateFilter? appliedDateFilter;
-  final DateFilters dateFilters;
   final bool cacheData;
 
   CafeteriaFiltersResponse({
@@ -24,7 +22,6 @@ class CafeteriaFiltersResponse {
     this.lastSyncedAt = '',
     this.nextSyncAt = '',
     this.appliedDateFilter,
-    this.dateFilters = const DateFilters(),
     this.cacheData = false,
   });
 
@@ -42,7 +39,6 @@ class CafeteriaFiltersResponse {
 
     final rawFilter = dataMap['applied_date_filter'];
     final rawOrderTypes = dataMap['order_type_filters'];
-    final rawDateFilters = dataMap['date_filters'];
     return CafeteriaFiltersResponse(
       data: dataMap.isNotEmpty ? CafeteriaFiltersData.fromJson(dataMap) : null,
       cityNames: decodeStringMap(dataMap['city_names']),
@@ -57,9 +53,6 @@ class CafeteriaFiltersResponse {
       appliedDateFilter: rawFilter is Map<String, dynamic>
           ? AppliedDateFilter.fromJson(rawFilter)
           : null,
-      dateFilters: rawDateFilters is Map<String, dynamic>
-          ? DateFilters.fromJson(rawDateFilters)
-          : const DateFilters(),
       cacheData: json['cache_data'] == true,
     );
   }
@@ -75,7 +68,6 @@ class CafeteriaFiltersResponse {
         'vendor_names': vendorNames,
         'order_type_filters': orderTypeFilters.toJson(),
         'next_sync_at': nextSyncAt,
-        'date_filters': dateFilters.toJson(),
       },
       'cache_data': cacheData,
     };

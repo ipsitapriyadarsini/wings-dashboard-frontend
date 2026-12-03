@@ -12,7 +12,6 @@ import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
 import '../../utils/app_utils.dart';
-import '../model/cafeteria_filters_response.dart';
 import '../model/filter_date_range.dart';
 import '../screen/filter_home_screen/filters.dart';
 import '../screen/filter_home_screen/model/enums.dart';
@@ -88,18 +87,6 @@ class FilterLauncher {
       return result[0] as SelectedFilter;
     }
     return null;
-  }
-
-  /// Label of the applied API date range; `Yesterday` (the API default) until
-  /// the filter has been applied once.
-  static String dateRangeLabel(SelectedFilter selectedFilter) {
-    final response = selectedFilter.responseObject;
-    if (response is CafeteriaFiltersResponse) {
-      final option = response.dateFilters
-          .optionForKey(selectedFilter.selectedDateFilterKey);
-      if (option != null) return option.label;
-    }
-    return inject<StringManager>().getText(key: 'yesterday');
   }
 }
 

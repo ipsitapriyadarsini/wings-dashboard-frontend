@@ -3,11 +3,14 @@ import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
+import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/utils/feature_images.dart';
+import '../features/utils/platform_specific_import/platform_admin_session.dart';
 import '../utility/hb_router.dart';
+import 'page_title.dart';
 import 'wings_menu.dart';
 
 class BaseLayoutWeb extends StatelessWidget {
@@ -33,29 +36,16 @@ class BaseLayoutWeb extends StatelessWidget {
         backgroundColor: HBColors.purplePrimary,
         automaticallyImplyLeading: false,
         toolbarHeight: Dimens.dimen_64,
+        titleSpacing: Dimens.dimen_28,
         title: Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Padding(
-              padding: EdgeInsets.symmetric(
-                vertical: Dimens.dimen_18,
-              ),
-              child: HBImages.getLocalSVGImage(
-                FeatureImages.wingsLogo,
-                context,
-                width: Dimens.dimen_112,
-                height: Dimens.dimen_28,
-              ),
+            HBImages.getLocalSVGImage(
+              FeatureImages.wingsLogo,
+              context,
+              height: Dimens.dimen_28,
             ),
-            Padding(
-              padding: EdgeInsets.only(right: Dimens.dimen_28),
-              child: HBImages.getLocalSVGImage(
-                FeatureImages.userIcon,
-                context,
-                width: Dimens.dimen_36,
-                height: Dimens.dimen_36,
-              ),
-            ),
+            _buildUserInfo(context),
           ],
         ),
       ),
@@ -81,11 +71,8 @@ class BaseLayoutWeb extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    HBTextView(
-                      data: selectedRoute.pageTitle,
-                      style: TextStyles.getDisplayD4Style(),
-                      textColor: HBColors.blackHigh,
-                    ),
+                    if (!selectedRoute.drawsOwnTitle)
+                      PageTitle(title: selectedRoute.pageTitle),
                     Expanded(
                       child: ScrollConfiguration(
                         behavior: ScrollConfiguration.of(
@@ -103,6 +90,33 @@ class BaseLayoutWeb extends StatelessWidget {
       ),
     );
   }
+
+  /// The logged-in user's name (when known) and avatar, at the right of the
+  /// top bar.
+  Widget _buildUserInfo(BuildContext context) {
+    final userName = inject<AdminSession>().userName ?? '';
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (userName.isNotEmpty) ...[
+          HBTextView(
+            data: userName,
+            style: TextStyles.getHeadingH2Style(),
+            textColor: HBColors.whitePrimary,
+            maxLines: 1,
+            textOverflow: TextOverflow.ellipsis,
+          ),
+          SizedBox(width: Dimens.dimen_8),
+        ],
+        HBImages.getLocalSVGImage(
+          FeatureImages.userIcon,
+          context,
+          width: Dimens.dimen_36,
+          height: Dimens.dimen_36,
+        ),
+      ],
+    );
+  }
 }
 
 class _LeftMenu extends StatelessWidget {
@@ -110,22 +124,24 @@ class _LeftMenu extends StatelessWidget {
 
   final AppRoutes selectedRoute;
 
+  static const double _width = 260;
+
   @override
   Widget build(BuildContext context) {
     return ScrollConfiguration(
       behavior: ScrollConfiguration.of(context).copyWith(scrollbars: false),
       child: SingleChildScrollView(
         child: Container(
-          margin: EdgeInsets.only(top: Dimens.dimen_16),
-          width: MediaQuery.of(context).size.width * 0.2,
+          margin: EdgeInsets.only(top: Dimens.dimen_8),
+          width: Dimens.getAdjustedDimen(_width),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
+                padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_16),
                 child: Container(
                   height: 1,
-                  color: HBColors.purpleAccentPrimary.withOpacity(0.5),
+                  color: HBColors.purpleAccentPrimary.withValues(alpha: 0.5),
                 ),
               ),
               SizedBox(height: Dimens.dimen_28),

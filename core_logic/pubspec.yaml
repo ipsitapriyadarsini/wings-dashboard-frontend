@@ -20,6 +20,10 @@ dependencies:
   bloc_concurrency: 0.2.5
   url_launcher: 6.3.2
   intl: 0.19.0
+  # Date and Material widget texts per locale; the date range calendar needs
+  # its date formats.
+  flutter_localizations:
+    sdk: flutter
   core_flutter:
     git:
       url: git@github.com:hungerbox-enggs/core_flutter.git

@@ -13,29 +13,43 @@ class ScorecardTrendPoint {
       if (points is List)
         for (final p in points.whereType<Map>())
           ScorecardTrendPoint(
-            label: '${p['label'] ?? p['week_start'] ?? ''}',
-            score: p['score'] == null ? null : _num(p['score']).toDouble(),
+            label: '${p['label'] ?? ''}',
+            score: _toDouble(p['score']),
           ),
     ];
   }
 }
 
+/// One scored parameter of a cafeteria's score, e.g. "Rating 25/50".
+class ScoreBreakdownItem {
+  final String label;
+  final ScorePart part;
+
+  const ScoreBreakdownItem({required this.label, required this.part});
+}
+
 /// One row of `cafe_scorecards` (a cafeteria) or `sm_scorecards` (a site
 /// manager).
 class Scorecard {
-  final String userId;
+  /// Every score is out of this.
+  static const double maxScore = 100;
 
-  /// The cafeteria's name.
+  /// The cafeteria's `location_id` or the site manager's `user_id`.
+  final String id;
   final String name;
   final String company;
   final String city;
   final String areaManager;
+
+  /// A site manager's grade, e.g. "A+"; empty for a cafeteria.
   final String grade;
-  final double score;
-  final double earned;
-  final double max;
-  final double percent;
-  final int weeks;
+
+  /// Out of [maxScore]; null when there is no score.
+  final double? score;
+
+  /// A cafeteria's score per parameter; empty for a site manager.
+  final List<ScoreBreakdownItem> breakdown;
+
   final int totalRosters;
   final int presentRosters;
   final int totalQuestions;
@@ -50,50 +64,53 @@ class Scorecard {
   final SmDetails details;
 
   const Scorecard({
-    required this.userId,
+    required this.id,
     required this.name,
     required this.company,
     required this.city,
     required this.areaManager,
     required this.grade,
     required this.score,
-    required this.earned,
-    required this.max,
-    required this.percent,
-    required this.weeks,
-    required this.totalRosters,
-    required this.presentRosters,
-    required this.totalQuestions,
-    required this.checklistsMapped,
-    required this.checklistsFilled,
+    this.breakdown = const [],
+    this.totalRosters = 0,
+    this.presentRosters = 0,
+    this.totalQuestions = 0,
+    this.checklistsMapped = 0,
+    this.checklistsFilled = 0,
     this.trend = const [],
     this.noScoreMessage = '',
     this.details = const SmDetails(),
   });
 
-  // TODO: no response with rows has been seen, so these keys are unconfirmed.
+  /// The overall score as a "90/100" part.
+  ScorePart get total => ScorePart(value: score, max: maxScore);
+
   factory Scorecard.fromJson(Map<String, dynamic> j) {
     final attendance = _map(j['attendance']);
     final checklist = _map(j['checklist']);
-    dynamic nested(Map<String, dynamic> group, String key) =>
-        group[key] ?? j[key];
+    final rawBreakdown = j['breakdown'];
+
     return Scorecard(
-      userId: '${j['user_id'] ?? ''}',
+      id: '${j['location_id'] ?? j['user_id'] ?? ''}',
       name: '${j['name'] ?? ''}',
       company: '${j['company'] ?? ''}',
       city: '${j['city'] ?? ''}',
       areaManager: '${j['area_manager'] ?? ''}',
       grade: '${j['grade'] ?? ''}',
-      score: _num(j['score']).toDouble(),
-      earned: _num(j['earned'] ?? j['score']).toDouble(),
-      max: _num(j['max'] ?? 100).toDouble(),
-      percent: _num(j['percent'] ?? j['score']).toDouble(),
-      weeks: _num(j['weeks']).toInt(),
-      totalRosters: _num(nested(attendance, 'total_rosters')).toInt(),
-      presentRosters: _num(nested(attendance, 'present_rosters')).toInt(),
-      totalQuestions: _num(nested(checklist, 'total_questions')).toInt(),
-      checklistsMapped: _num(nested(checklist, 'checklists_mapped')).toInt(),
-      checklistsFilled: _num(nested(checklist, 'checklists_filled')).toInt(),
+      score: _toDouble(j['score']),
+      breakdown: [
+        if (rawBreakdown is List)
+          for (final item in rawBreakdown.whereType<Map>())
+            ScoreBreakdownItem(
+              label: '${item['label'] ?? ''}',
+              part: ScorePart.fromJson(item),
+            ),
+      ],
+      totalRosters: _toInt(attendance['total_rosters']),
+      presentRosters: _toInt(attendance['present_rosters']),
+      totalQuestions: _toInt(checklist['total_questions']),
+      checklistsMapped: _toInt(checklist['checklists_mapped']),
+      checklistsFilled: _toInt(checklist['checklists_filled']),
       // No `trend` gives an empty list, and the cards then hide the chart.
       trend: ScorecardTrendPoint.listFrom(j['trend']),
       noScoreMessage: '${j['no_score_message'] ?? ''}',
@@ -105,13 +122,11 @@ class Scorecard {
 /// One page of scorecards plus the response's page-level info.
 class ScorecardPage {
   final List<Scorecard> items;
-  final int total;
-  final int inScope;
-  final int scored;
-  final DateTime? lastUpdatedOn;
-  final DateTime? nextUpdateOn;
 
-  /// Display names for the row keys, e.g. `present_rosters` -> "Rosters Present".
+  /// Scorecards across all pages.
+  final int total;
+
+  /// Display names for the row keys, e.g. `area_manager` -> "Area Manager".
   final Map<String, String> labels;
 
   /// Why there are no rows, e.g. "Cafeteria Score not available. Please
@@ -121,10 +136,6 @@ class ScorecardPage {
   const ScorecardPage({
     required this.items,
     required this.total,
-    required this.inScope,
-    required this.scored,
-    required this.lastUpdatedOn,
-    required this.nextUpdateOn,
     required this.labels,
     this.noScoreMessage = '',
   });
@@ -136,20 +147,14 @@ class ScorecardPage {
 
   factory ScorecardPage.fromJson(Map<String, dynamic> json) {
     final data = _map(json['data']);
-    final managers = _map(data['site_managers']);
-    final items = data['rows'] is List
-        ? [
-            for (final r in data['rows'] as List)
-              if (r is Map) Scorecard.fromJson(r.cast<String, dynamic>()),
-          ]
-        : <Scorecard>[];
+    final rows = data['rows'];
     return ScorecardPage(
-      items: items,
-      total: _num(data['total']).toInt(),
-      inScope: _num(managers['in_scope']).toInt(),
-      scored: _num(managers['scored']).toInt(),
-      lastUpdatedOn: DateTime.tryParse('${data['last_updated_on']}'),
-      nextUpdateOn: DateTime.tryParse('${data['next_update_on']}'),
+      items: [
+        if (rows is List)
+          for (final r in rows.whereType<Map>())
+            Scorecard.fromJson(r.cast<String, dynamic>()),
+      ],
+      total: _toInt(data['total']),
       labels: {
         for (final e in _map(data['labels']).entries) e.key: '${e.value}',
       },
@@ -161,4 +166,6 @@ class ScorecardPage {
 Map<String, dynamic> _map(dynamic v) =>
     v is Map ? v.cast<String, dynamic>() : <String, dynamic>{};
 
-num _num(dynamic v) => v is num ? v : num.tryParse('$v') ?? 0;
+double? _toDouble(dynamic v) => v is num ? v.toDouble() : null;
+
+int _toInt(dynamic v) => v is num ? v.toInt() : 0;

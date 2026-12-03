@@ -16,6 +16,7 @@ import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/date_range_menu.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
@@ -41,8 +42,15 @@ class ChecklistScreen extends StatefulWidget {
 }
 
 class _ChecklistScreenState extends State<ChecklistScreen> {
-  static const String _defaultDateFilter = 'last_month';
+  /// The breakdown and distribution cards sit side by side from this content
+  /// width; below it they stack, as on a phone.
+  static const double _sideBySideMinWidth = 760;
 
+  /// Width of the breakdown card when it sits beside the distribution chart.
+  static const double _breakdownCardWidth = 328;
+
+  // No date range until the user picks one. The APIs then use yesterday,
+  // which is also what the date chip shows.
   SelectedFilter _selectedFilter = SelectedFilter(
     dateRangeSelected: [],
     optionsSelected: {},
@@ -59,10 +67,12 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   bool _loading = true;
   bool _failed = false;
 
+  /// Bumped per page load, so an answer for older filters is dropped.
+  int _requestId = 0;
+
   bool _showTopCafeterias = true;
   List<CafeteriaFillRate> _cafeterias = const [];
   bool _cafeteriasLoading = true;
-
   int _cafeteriasRequestId = 0;
 
   @override
@@ -71,24 +81,24 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _load();
   }
 
-  String get _dateFilterKey =>
-      _selectedFilter.selectedDateFilterKey ?? _defaultDateFilter;
+  ChecklistFilters get _filters => ChecklistFilters.fromFilter(_selectedFilter);
 
   Future<void> _load() async {
+    final id = ++_requestId;
     setState(() {
       _loading = true;
       _failed = false;
     });
     _loadCafeterias();
 
-    final dateFilter = _dateFilterKey;
+    final filters = _filters;
     final results = await Future.wait<Object?>([
-      ChecklistApi.fetchSummary(dateFilter: dateFilter),
-      ChecklistApi.fetchCompletion(dateFilter: dateFilter),
-      ChecklistApi.fetchBuckets(dateFilter: dateFilter),
-      ChecklistApi.fetchWorstQuestions(dateFilter: dateFilter),
+      ChecklistApi.fetchSummary(filters),
+      ChecklistApi.fetchCompletion(filters),
+      ChecklistApi.fetchBuckets(filters),
+      ChecklistApi.fetchWorstQuestions(filters),
     ]);
-    if (!mounted || dateFilter != _dateFilterKey) return;
+    if (!mounted || id != _requestId) return;
 
     setState(() {
       _loading = false;
@@ -103,11 +113,13 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   Future<void> _loadCafeterias() async {
     final id = ++_cafeteriasRequestId;
     setState(() => _cafeteriasLoading = true);
+
     final rows = await ChecklistApi.fetchCafeterias(
-      dateFilter: _dateFilterKey,
+      _filters,
       top: _showTopCafeterias,
     );
     if (!mounted || id != _cafeteriasRequestId) return;
+
     setState(() {
       _cafeteriasLoading = false;
       _cafeterias = rows ?? const [];
@@ -117,19 +129,34 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   @override
   Widget build(BuildContext context) {
     final isWeb = AppUtils.isWebView(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: isWeb ? 0 : Dimens.dimen_16),
-          child: FilterHeader(
-            scrollable: !isWeb,
-            showVendor: true,
-            dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
-            onOpenFilter: _openFilter,
-          ),
+        FilterHeader(
+          scrollable: !isWeb,
+          showVendor: true,
+          dateLabel: DateRangeMenu.label(_selectedFilter),
+          selectedFilter: _selectedFilter,
+          onPickDate: _pickDate,
+          onOpenFilter: _openFilter,
+          padding: isWeb
+              ? EdgeInsets.only(
+                  top: Dimens.dimen_24,
+                  bottom: Dimens.dimen_28,
+                )
+              : EdgeInsets.fromLTRB(
+                  Dimens.dimen_16,
+                  Dimens.dimen_8,
+                  Dimens.dimen_16,
+                  Dimens.dimen_12,
+                ),
         ),
-        const Separator(separatorType: SeparatorType.single),
+        Separator(
+          separatorType: SeparatorType.single,
+          separatorColor:
+              isWeb ? HBColors.grayHigh : HBColors.purpleAccentPrimary,
+        ),
         Expanded(child: _buildBody(isWeb)),
       ],
     );
@@ -139,47 +166,54 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     if (_loading) return Center(child: ProgressLoader.getFullScreenLoader());
     if (_failed) return _buildError();
 
-  
+    final strings = inject<StringManager>();
     final bucketPanel = _titled(
-      inject<StringManager>().getText(key: 'compliance_by_bucket'),
+      strings.getText(key: 'compliance_by_bucket'),
       ComplianceByBucketCard(buckets: _buckets, compact: !isWeb),
+      compact: !isWeb,
     );
     final questionsPanel = _titled(
-      inject<StringManager>().getText(key: 'worst_performing_questions'),
+      strings.getText(key: 'worst_performing_questions'),
       WorstQuestionsCard(questions: _questions, compact: !isWeb),
+      compact: !isWeb,
     );
+    final sectionGap =
+        SizedBox(height: isWeb ? Dimens.dimen_56 : Dimens.dimen_36);
 
-    final padding = isWeb ? Dimens.dimen_28 : Dimens.dimen_16;
-    final hPadding = isWeb ? 0.0 : Dimens.dimen_8;
     final scroll = SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        hPadding,
-        padding,
-        hPadding,
-        isWeb ? Dimens.dimen_200 : padding,
-      ),
+      padding: isWeb
+          ? EdgeInsets.only(
+              top: Dimens.dimen_28,
+              bottom: Dimens.dimen_200,
+            )
+          : EdgeInsets.fromLTRB(
+              Dimens.dimen_8,
+              Dimens.dimen_24,
+              Dimens.dimen_8,
+              Dimens.dimen_24,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ChecklistSummarySection(summary: _summary!, compact: !isWeb),
-          SizedBox(height: isWeb ? Dimens.dimen_48 : Dimens.dimen_24),
+          sectionGap,
           if (isWeb)
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(flex: 2, child: bucketPanel),
-                SizedBox(width: Dimens.dimen_24),
-                Expanded(flex: 5, child: questionsPanel),
+                Expanded(child: bucketPanel),
+                SizedBox(width: Dimens.dimen_20),
+                Expanded(flex: 2, child: questionsPanel),
               ],
             )
           else ...[
             bucketPanel,
-            SizedBox(height: Dimens.dimen_24),
+            sectionGap,
             questionsPanel,
           ],
-          SizedBox(height: isWeb ? Dimens.dimen_48 : Dimens.dimen_24),
+          sectionGap,
           _buildFillRateBreakdown(isWeb),
-          SizedBox(height: isWeb ? Dimens.dimen_48 : Dimens.dimen_24),
+          sectionGap,
           _buildCafeterias(isWeb),
         ],
       ),
@@ -190,48 +224,74 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   }
 
   Widget _buildFillRateBreakdown(bool isWeb) {
-    final breakdown = ChecklistBreakdownCard(
-      breakdown: _completion!.breakdown,
+    final heading = SectionHeading(
+      title: inject<StringManager>().getText(key: 'fill_rate_breakdown'),
       compact: !isWeb,
     );
-    final distribution = FillDistributionCard(
-      ranges: _completion!.partialDistribution,
-      compact: !isWeb,
-    );
+
+    Widget breakdown({required bool compact}) => ChecklistBreakdownCard(
+          breakdown: _completion!.breakdown,
+          compact: compact,
+        );
+    Widget distribution({required bool compact}) => FillDistributionCard(
+          ranges: _completion!.partialDistribution,
+          compact: compact,
+        );
+
+    // Phone: the two cards one under the other, straight on the page.
+    if (!isWeb) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          heading,
+          SizedBox(height: Dimens.dimen_8),
+          breakdown(compact: true),
+          SizedBox(height: Dimens.dimen_8),
+          distribution(compact: true),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SectionHeading(
-          title: inject<StringManager>().getText(key: 'fill_rate_breakdown'),
-          compact: !isWeb,
-        ),
+        heading,
         SizedBox(height: Dimens.dimen_12),
         Container(
-          padding: EdgeInsets.all(isWeb ? Dimens.dimen_12 : Dimens.dimen_8),
+          padding: EdgeInsets.all(Dimens.dimen_12),
           decoration: BoxDecoration(
             color: HBColors.secondaryBackground,
-            border: isWeb ? Border.all(color: HBColors.greyLight) : null,
-            borderRadius: BorderRadius.circular(Dimens.dimen_20),
+            border: Border.all(color: HBColors.grayHigh),
+            borderRadius: BorderRadius.circular(Dimens.dimen_24),
           ),
-          child: isWeb
-              ? IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 2, child: breakdown),
-                      SizedBox(width: Dimens.dimen_16),
-                      Expanded(flex: 5, child: distribution),
-                    ],
-                  ),
-                )
-              : Column(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // A narrow web window stacks the cards too.
+              if (constraints.maxWidth < _sideBySideMinWidth) {
+                return Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    breakdown,
-                    SizedBox(height: Dimens.dimen_8),
-                    distribution,
+                    breakdown(compact: false),
+                    SizedBox(height: Dimens.dimen_16),
+                    distribution(compact: false),
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: Dimens.getAdjustedDimen(_breakdownCardWidth),
+                      child: breakdown(compact: false),
+                    ),
+                    SizedBox(width: Dimens.dimen_16),
+                    Expanded(child: distribution(compact: false)),
                   ],
                 ),
+              );
+            },
+          ),
         ),
       ],
     );
@@ -242,11 +302,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       showTop: _showTopCafeterias,
       expand: !isWeb,
       onChanged: (top) {
-        if (top == _showTopCafeterias) return;
         setState(() => _showTopCafeterias = top);
         _loadCafeterias();
       },
     );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -255,7 +315,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
           trailing: isWeb ? toggle : null,
           compact: !isWeb,
         ),
-        SizedBox(height: Dimens.dimen_12),
+        SizedBox(height: isWeb ? Dimens.dimen_12 : Dimens.dimen_8),
         CafeteriaFillRateTable(
           rows: _cafeterias,
           loading: _cafeteriasLoading,
@@ -269,7 +329,7 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   Future<void> _openFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
-      filters: FilterPresets.dateLocationAndVendor(),
+      filters: FilterPresets.locationAndVendor(),
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.checklist,
       dateRange: _dateRange,
@@ -281,19 +341,27 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     }
   }
 
-  Widget _titled(String title, Widget child) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          HBTextView(
-            data: title,
-            style: TextStyles.getHeadingH2Style(),
-            textColor: HBColors.blackHigh,
-          ),
-          SizedBox(height: Dimens.dimen_12),
-          child,
-        ],
-      );
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
+    if (updated != null && mounted) {
+      setState(() => _selectedFilter = updated);
+      _load();
+    }
+  }
+
+  /// A section title above [child].
+  Widget _titled(String title, Widget child, {required bool compact}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SectionHeading(title: title, compact: compact),
+        SizedBox(height: compact ? Dimens.dimen_8 : Dimens.dimen_12),
+        child,
+      ],
+    );
+  }
 
   Widget _buildError() {
     final strings = inject<StringManager>();

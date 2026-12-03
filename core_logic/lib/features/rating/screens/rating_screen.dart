@@ -17,10 +17,12 @@ import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/date_range_menu.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
+import '../api/rating_api.dart';
 import '../bloc/rating_bloc.dart';
 import '../bloc/rating_event.dart';
 import '../bloc/rating_rankings_bloc.dart';
@@ -41,8 +43,15 @@ class RatingScreen extends StatefulWidget {
 }
 
 class _RatingScreenState extends State<RatingScreen> {
-  static const String _defaultDateFilter = 'last_month';
+  /// The two charts sit side by side from this content width; below it they
+  /// stack, as on a phone.
+  static const double _sideBySideMinWidth = 760;
 
+  /// Width of the feedback breakdown card when it sits beside the trend.
+  static const double _breakdownCardWidth = 344;
+
+  // No date range until the user picks one. The APIs then use yesterday,
+  // which is also what the date chip shows.
   SelectedFilter _selectedFilter = SelectedFilter(
     dateRangeSelected: [],
     optionsSelected: {},
@@ -68,31 +77,42 @@ class _RatingScreenState extends State<RatingScreen> {
     super.dispose();
   }
 
-  String get _dateFilterKey =>
-      _selectedFilter.selectedDateFilterKey ?? _defaultDateFilter;
-
   void _load() {
-    final dateFilter = _dateFilterKey;
-    _ratingBloc.add(RefreshRating(dateFilter));
-    _rankingsBloc.add(LoadRankings(dateFilter: dateFilter));
+    final filters = RatingFilters.fromFilter(_selectedFilter);
+    _ratingBloc.add(RefreshRating(filters));
+    _rankingsBloc.add(LoadRankings(filters: filters));
   }
 
   @override
   Widget build(BuildContext context) {
     final isWeb = AppUtils.isWebView(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding:
-              EdgeInsets.symmetric(horizontal: isWeb ? 0 : Dimens.dimen_16),
-          child: FilterHeader(
-            scrollable: !isWeb,
-            dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
-            onOpenFilter: _openFilter,
-          ),
+        FilterHeader(
+          scrollable: !isWeb,
+          dateLabel: DateRangeMenu.label(_selectedFilter),
+          selectedFilter: _selectedFilter,
+          onPickDate: _pickDate,
+          onOpenFilter: _openFilter,
+          padding: isWeb
+              ? EdgeInsets.only(
+                  top: Dimens.dimen_24,
+                  bottom: Dimens.dimen_28,
+                )
+              : EdgeInsets.fromLTRB(
+                  Dimens.dimen_16,
+                  Dimens.dimen_8,
+                  Dimens.dimen_16,
+                  Dimens.dimen_12,
+                ),
         ),
-        const Separator(separatorType: SeparatorType.single),
+        Separator(
+          separatorType: SeparatorType.single,
+          separatorColor:
+              isWeb ? HBColors.grayHigh : HBColors.purpleAccentPrimary,
+        ),
         Expanded(child: _buildBody(isWeb)),
       ],
     );
@@ -116,67 +136,29 @@ class _RatingScreenState extends State<RatingScreen> {
   }
 
   Widget _buildLoaded(RatingLoaded data, bool isWeb) {
-    final donut =
-        FeedbackBreakdownCard(data: data.distribution, compact: !isWeb);
-    final trend =
-        AvgRatingTrendCard(trend: data.distribution.trend, compact: !isWeb);
-    final breakdown = BlocBuilder<RatingRankingsBloc, RatingRankingsState>(
-      bloc: _rankingsBloc,
-      builder: (context, state) => CafeVendorBreakdownCard(
-        rows: state is RankingsLoaded ? state.rows : const [],
-        loading: state is RankingsLoading,
-        byCafeteria: state.byCafeteria,
-        showTop: state.showTop,
-        compact: !isWeb,
-        onGroupChanged: (cafe) {
-          if (cafe != state.byCafeteria) {
-            _rankingsBloc.add(LoadRankings(byCafeteria: cafe));
-          }
-        },
-        onTopChanged: (top) {
-          if (top != state.showTop) {
-            _rankingsBloc.add(LoadRankings(showTop: top));
-          }
-        },
-      ),
-    );
-    final negatives =
-        NegativeRatingBreakdown(issues: data.issues, compact: !isWeb);
-    final gap = isWeb ? Dimens.dimen_24 : Dimens.dimen_12;
-    final padding = isWeb ? Dimens.dimen_28 : Dimens.dimen_16;
-    final hPadding = isWeb ? 0.0 : Dimens.dimen_8;
+    final sectionGap =
+        SizedBox(height: isWeb ? Dimens.dimen_56 : Dimens.dimen_36);
+
     final scroll = SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        hPadding,
-        padding,
-        hPadding,
-        isWeb ? Dimens.dimen_200 : padding,
-      ),
+      padding: isWeb
+          ? EdgeInsets.only(
+              top: Dimens.dimen_28,
+              bottom: Dimens.dimen_200,
+            )
+          : EdgeInsets.fromLTRB(
+              Dimens.dimen_8,
+              Dimens.dimen_24,
+              Dimens.dimen_8,
+              Dimens.dimen_24,
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           RatingSummarySection(summary: data.summary, compact: !isWeb),
-          SizedBox(height: gap),
-          if (isWeb)
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(flex: 2, child: donut),
-                  SizedBox(width: gap),
-                  Expanded(flex: 3, child: trend),
-                ],
-              ),
-            )
-          else ...[
-            donut,
-            SizedBox(height: gap),
-            trend,
-          ],
-          SizedBox(height: gap),
-          breakdown,
-          SizedBox(height: gap),
-          negatives,
+          sectionGap,
+          _buildCharts(data, isWeb),
+          sectionGap,
+          NegativeRatingBreakdown(issues: data.issues, compact: !isWeb),
         ],
       ),
     );
@@ -185,15 +167,111 @@ class _RatingScreenState extends State<RatingScreen> {
         : ColoredBox(color: HBColors.secondaryBackground, child: scroll);
   }
 
+  /// The feedback breakdown, the rating trend and the cafeteria and vendor
+  /// ranking. On web they share one grey frame, the first two side by side;
+  /// on a phone they are three cards one under the other.
+  Widget _buildCharts(RatingLoaded data, bool isWeb) {
+    Widget breakdown({required bool compact}) =>
+        FeedbackBreakdownCard(data: data.distribution, compact: compact);
+    Widget trend({required bool compact}) =>
+        AvgRatingTrendCard(distribution: data.distribution, compact: compact);
+
+    if (!isWeb) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          breakdown(compact: true),
+          SizedBox(height: Dimens.dimen_8),
+          trend(compact: true),
+          SizedBox(height: Dimens.dimen_8),
+          _buildRankings(compact: true),
+        ],
+      );
+    }
+
+    return Container(
+      padding: EdgeInsets.all(Dimens.dimen_12),
+      decoration: BoxDecoration(
+        color: HBColors.secondaryBackground,
+        border: Border.all(color: HBColors.grayHigh),
+        borderRadius: BorderRadius.circular(Dimens.dimen_24),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, constraints) {
+              // A narrow web window stacks the two charts too.
+              if (constraints.maxWidth < _sideBySideMinWidth) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    breakdown(compact: false),
+                    SizedBox(height: Dimens.dimen_12),
+                    trend(compact: false),
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(
+                      width: Dimens.getAdjustedDimen(_breakdownCardWidth),
+                      child: breakdown(compact: false),
+                    ),
+                    SizedBox(width: Dimens.dimen_12),
+                    Expanded(child: trend(compact: false)),
+                  ],
+                ),
+              );
+            },
+          ),
+          SizedBox(height: Dimens.dimen_12),
+          _buildRankings(compact: false),
+        ],
+      ),
+    );
+  }
+
+  /// The cafeteria and vendor ranking, which reloads on its own when one of
+  /// its switches changes.
+  Widget _buildRankings({required bool compact}) {
+    return BlocBuilder<RatingRankingsBloc, RatingRankingsState>(
+      bloc: _rankingsBloc,
+      builder: (context, state) => CafeVendorBreakdownCard(
+        rows: state is RankingsLoaded ? state.rows : const [],
+        loading: state is RankingsLoading,
+        byCafeteria: state.byCafeteria,
+        showTop: state.showTop,
+        showTopBottom: state.hasBottom,
+        compact: compact,
+        onGroupChanged: (byCafeteria) =>
+            _rankingsBloc.add(LoadRankings(byCafeteria: byCafeteria)),
+        onTopChanged: (showTop) =>
+            _rankingsBloc.add(LoadRankings(showTop: showTop)),
+      ),
+    );
+  }
+
   Future<void> _openFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
-      filters: FilterPresets.dateAndLocation(),
+      filters: FilterPresets.location(),
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.rating,
       dateRange: _dateRange,
       initialType: initialType,
     );
+    if (updated != null && mounted) {
+      setState(() => _selectedFilter = updated);
+      _load();
+    }
+  }
+
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
     if (updated != null && mounted) {
       setState(() => _selectedFilter = updated);
       _load();

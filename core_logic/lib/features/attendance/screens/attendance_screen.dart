@@ -15,6 +15,7 @@ import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/date_range_menu.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
@@ -77,8 +78,9 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FilterHeader(
-          dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+          dateLabel: DateRangeMenu.label(_selectedFilter),
           selectedFilter: _selectedFilter,
+          onPickDate: _pickDate,
           onOpenFilter: _openAttendanceFilter,
           scrollable: !isWeb,
           padding: isWeb
@@ -193,19 +195,28 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
   Future<void> _openAttendanceFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
-      filters: FilterPresets.dateAndLocation(),
+      filters: FilterPresets.location(),
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.dashboard,
       dateRange: _dateRange,
       initialType: initialType,
     );
 
-    if (updated == null || !mounted) return;
+    if (updated != null && mounted) _applyFilter(updated);
+  }
 
-    setState(() => _selectedFilter = updated);
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Shows [filter] in the chips and reloads the page for it.
+  void _applyFilter(SelectedFilter filter) {
+    setState(() => _selectedFilter = filter);
 
     final bloc = context.read<AttendanceBloc>();
-    final filters = AttendanceSummaryRequestParams.fromFilter(updated);
+    final filters = AttendanceSummaryRequestParams.fromFilter(filter);
     bloc.add(FetchAttendanceSummary(params: filters));
     AttendanceDisplayWidget.fetchRankings(bloc, filters);
   }

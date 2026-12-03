@@ -23,7 +23,7 @@ class DocumentsRequestParams extends Equatable {
     this.startDate = '',
     this.endDate = '',
     this.category = DocumentCategory.all,
-    this.onlyActive = false,
+    this.onlyActive = true,
     this.page = 1,
     this.limit = 10,
     this.searchText = '',

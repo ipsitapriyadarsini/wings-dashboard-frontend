@@ -24,8 +24,6 @@ class FeatureImages {
   static final String documentsUnselected = documents;
   static final String downloadIcon = _getLocation('download_icon.svg');
   static final String chipCompany = _getLocation('chip_company.svg');
-  static final String chipCafeteria = _getLocation('chip_cafeteria.svg');
-  static final String chipVendor = _getLocation('chip_vendor.svg');
 
   static final String leaderboard = _getLocation('leaderboard.svg');
   static final String leaderboardActive =

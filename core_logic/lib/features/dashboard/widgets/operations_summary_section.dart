@@ -15,6 +15,8 @@ import 'mobile/rating_strip.dart';
 import 'rating_panel.dart';
 import 'titled_panel.dart';
 
+/// The average rating, attendance and checklist panels, with a note under
+/// them. [compact] is the phone layout.
 class OperationsSummarySection extends StatelessWidget {
   final OperationsSummary summary;
   final bool compact;
@@ -40,10 +42,10 @@ class OperationsSummarySection extends StatelessWidget {
           LayoutBuilder(
             builder: (context, constraints) =>
                 constraints.maxWidth >= _wideLayoutMinWidth
-                    ? _buildWideLayout(context)
-                    : _buildNarrowLayout(context),
+                    ? _buildWideLayout()
+                    : _buildNarrowLayout(),
           ),
-        SizedBox(height: compact ? Dimens.dimen_12 : Dimens.dimen_16),
+        SizedBox(height: Dimens.dimen_12),
         _buildNote(context),
       ],
     );
@@ -56,24 +58,31 @@ class OperationsSummarySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        RatingStrip(rating: summary.averageRating),
-        SizedBox(height: Dimens.dimen_24),
+        TitledPanel(
+          iconPath: FeatureImages.ratingActive,
+          title: strings.getText(key: 'average_cafe_rating'),
+          compact: true,
+          child: RatingStrip(rating: summary.averageRating),
+        ),
+        SizedBox(height: Dimens.dimen_36),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Expanded(
-              child: CompactMetricPanel(
+              child: TitledPanel(
                 iconPath: FeatureImages.attendanceActive,
                 title: strings.getText(key: 'cafe_attendance'),
-                metrics: summary.attendance,
+                compact: true,
+                child: CompactMetricPanel(metrics: _attendanceMetrics()),
               ),
             ),
-            SizedBox(width: Dimens.dimen_12),
+            SizedBox(width: Dimens.dimen_8),
             Expanded(
-              child: CompactMetricPanel(
+              child: TitledPanel(
                 iconPath: FeatureImages.checklistActive,
                 title: strings.getText(key: 'checklist_title'),
-                metrics: summary.checklist,
+                compact: true,
+                child: CompactMetricPanel(metrics: _checklistMetrics()),
               ),
             ),
           ],
@@ -82,90 +91,124 @@ class OperationsSummarySection extends StatelessWidget {
     );
   }
 
-  Widget _buildWideLayout(BuildContext context) {
-    final gap = SizedBox(width: Dimens.dimen_24);
+  /// The rating panel takes a third of the width; attendance and checklist
+  /// share the rest.
+  Widget _buildWideLayout() {
+    final gap = SizedBox(width: Dimens.dimen_20);
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(child: _buildRatingPanel(context)),
+        Expanded(child: _buildRatingPanel()),
         gap,
-        Expanded(child: _buildAttendancePanel(context)),
-        gap,
-        Expanded(child: _buildChecklistPanel(context)),
+        Expanded(
+          flex: 2,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: _buildAttendancePanel()),
+              gap,
+              Expanded(child: _buildChecklistPanel()),
+            ],
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildNarrowLayout(BuildContext context) {
-    final gap = SizedBox(height: Dimens.dimen_24);
+  Widget _buildNarrowLayout() {
+    final gap = SizedBox(height: Dimens.dimen_20);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _buildRatingPanel(context),
+        _buildRatingPanel(),
         gap,
-        _buildAttendancePanel(context),
+        _buildAttendancePanel(),
         gap,
-        _buildChecklistPanel(context),
+        _buildChecklistPanel(),
       ],
     );
   }
 
-  Widget _buildRatingPanel(BuildContext context) {
+  Widget _buildRatingPanel() {
     return TitledPanel(
-      icon: _icon(context, FeatureImages.ratingActive),
+      iconPath: FeatureImages.ratingActive,
       title: inject<StringManager>().getText(key: 'average_cafe_rating'),
       child: RatingPanel(rating: summary.averageRating),
     );
   }
 
-  Widget _buildAttendancePanel(BuildContext context) {
+  Widget _buildAttendancePanel() {
     return TitledPanel(
-      icon: _icon(context, FeatureImages.attendanceActive),
+      iconPath: FeatureImages.attendanceActive,
       title: inject<StringManager>().getText(key: 'cafe_attendance'),
-      child: MetricPanel(metrics: summary.attendance),
+      child: MetricPanel(metrics: _attendanceMetrics()),
     );
   }
 
-  Widget _buildChecklistPanel(BuildContext context) {
+  Widget _buildChecklistPanel() {
     return TitledPanel(
-      icon: _icon(context, FeatureImages.checklistActive),
+      iconPath: FeatureImages.checklistActive,
       title: inject<StringManager>().getText(key: 'checklist_title'),
-      child: MetricPanel(metrics: summary.checklist),
+      child: MetricPanel(metrics: _checklistMetrics()),
     );
   }
 
-  Widget _icon(BuildContext context, String path) {
-    return HBImages.getLocalSVGImage(
-      path,
-      context,
-      width: Dimens.dimen_28,
-      height: Dimens.dimen_28,
-    );
+  List<MetricValue> _attendanceMetrics() {
+    final strings = inject<StringManager>();
+    return [
+      MetricValue(
+        label: strings.getText(key: 'sm_attendance'),
+        percent: summary.smAttendancePct,
+      ),
+      MetricValue(
+        label: strings.getText(key: 'punctuality'),
+        percent: summary.punctualityPct,
+      ),
+    ];
+  }
+
+  List<MetricValue> _checklistMetrics() {
+    final strings = inject<StringManager>();
+    return [
+      MetricValue(
+        label: strings.getText(key: 'checklists_fill_rate'),
+        percent: summary.checklistFillRatePct,
+      ),
+      MetricValue(
+        label: strings.getText(key: 'quality_score'),
+        percent: summary.checklistQualityPct,
+      ),
+    ];
   }
 
   /// The info icon and the note that dashboard data is up to the previous day.
   Widget _buildNote(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        HBImages.getLocalSVGImage(
-          FeatureImages.info,
-          context,
-          width: Dimens.dimen_16,
-          height: Dimens.dimen_16,
-        ),
-        SizedBox(width: Dimens.dimen_8),
-        Expanded(
-          child: HBTextView(
-            data: inject<StringManager>().getText(key: 'ops_data_note'),
-            style: TextStyles.getBodyB3Style(),
-            textColor: HBColors.blackLow,
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: compact ? Dimens.dimen_2 : 0),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HBImages.getLocalSVGImage(
+            FeatureImages.info,
+            context,
+            width: Dimens.dimen_16,
+            height: Dimens.dimen_16,
           ),
-        ),
-      ],
+          SizedBox(width: compact ? Dimens.dimen_6 : Dimens.dimen_4),
+          Expanded(
+            child: HBTextView(
+              data: inject<StringManager>().getText(key: 'ops_data_note'),
+              style: compact
+                  ? TextStyles.getBodyB6Style()
+                  : TextStyles.getBodyB3Style(),
+              textColor: HBColors.blackLow,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

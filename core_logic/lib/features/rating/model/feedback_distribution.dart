@@ -1,24 +1,36 @@
 /// Response of `rating_distribution`: star split plus a daily trend.
 class FeedbackDistribution {
-  final num avgRating;
+  /// Null when there are no ratings in the period.
+  final num? avgRating;
   final int totalRatingCount;
 
   /// Sorted 5 -> 1.
   final List<FeedbackBucket> buckets;
+
+  /// One point per day that has ratings; other days are left out.
   final List<RatingTrendPoint> trend;
 
+  /// First and last day of the range the numbers are for.
+  final DateTime? periodStart;
+  final DateTime? periodEnd;
+
   const FeedbackDistribution({
-    this.avgRating = 0,
+    this.avgRating,
     this.totalRatingCount = 0,
     this.buckets = const [],
     this.trend = const [],
+    this.periodStart,
+    this.periodEnd,
   });
 
   factory FeedbackDistribution.fromJson(Map<String, dynamic> json) {
     final inner = json['data'];
     final map = inner is Map ? inner.cast<String, dynamic>() : json;
+    final period = map['period'];
     return FeedbackDistribution(
-      avgRating: _toNum(map['average']) ?? 0,
+      periodStart: period is Map ? DateTime.tryParse('${period['start']}') : null,
+      periodEnd: period is Map ? DateTime.tryParse('${period['end']}') : null,
+      avgRating: _toNum(map['average']),
       totalRatingCount: _toNum(map['total_ratings'])?.toInt() ?? 0,
       buckets: _maps(map['stars']).map(FeedbackBucket.fromJson).toList()
         ..sort((a, b) => b.stars.compareTo(a.stars)),
@@ -47,15 +59,17 @@ class FeedbackBucket {
 
 class RatingTrendPoint {
   final DateTime? date;
-  final num average;
+
+  /// Null for a day with no ratings.
+  final num? average;
   final int count;
 
-  const RatingTrendPoint({this.date, this.average = 0, this.count = 0});
+  const RatingTrendPoint({this.date, this.average, this.count = 0});
 
   factory RatingTrendPoint.fromJson(Map<String, dynamic> json) =>
       RatingTrendPoint(
         date: DateTime.tryParse('${json['date']}'),
-        average: _toNum(json['average']) ?? 0,
+        average: _toNum(json['average']),
         count: _toNum(json['count'])?.toInt() ?? 0,
       );
 }

@@ -8,14 +8,28 @@ import 'package:flutter/material.dart';
 import '../../dashboard/utils/score_format.dart';
 import '../model/scorecard.dart';
 
-/// The score trend line with a value on every point and period labels below.
+/// The score trend: a line over a 0 to 100 scale with the value on every
+/// point, dashed guides at 50 and 100, and the period labels below.
 class ScorecardTrendChart extends StatelessWidget {
   final List<ScorecardTrendPoint> trend;
 
-  /// Height of the plot, defaulting to 120.
-  final double? height;
+  /// Height of the plot, without the labels under it.
+  final double plotHeight;
 
-  const ScorecardTrendChart({super.key, required this.trend, this.height});
+  /// Phone size: smaller value labels.
+  final bool compact;
+
+  const ScorecardTrendChart({
+    super.key,
+    required this.trend,
+    required this.plotHeight,
+    this.compact = false,
+  });
+
+  /// The design's near-black guide colour has no token; blackHigh is the
+  /// closest one.
+  static final Color _guideColor = HBColors.blackHigh.withValues(alpha: 0.15);
+  static final Color _baselineColor = HBColors.blackHigh.withValues(alpha: 0.3);
 
   @override
   Widget build(BuildContext context) {
@@ -23,8 +37,7 @@ class ScorecardTrendChart extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        SizedBox(height: height ?? Dimens.dimen_120, child: _chart()),
-        SizedBox(height: Dimens.dimen_4),
+        SizedBox(height: plotHeight, child: _chart()),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -45,11 +58,14 @@ class ScorecardTrendChart extends StatelessWidget {
     );
   }
 
+  HorizontalLine _guide(double y) => HorizontalLine(
+        y: y,
+        color: _guideColor,
+        strokeWidth: 1,
+        dashArray: [2, 2],
+      );
+
   Widget _chart() {
-    final scores = trend.map((p) => p.score).whereType<double>();
-    final maxY = scores.isEmpty
-        ? 100.0
-        : (scores.reduce((a, b) => a > b ? a : b) * 1.25).ceilToDouble();
     final line = LineChartBarData(
       spots: [
         for (var i = 0; i < trend.length; i++)
@@ -61,9 +77,9 @@ class ScorecardTrendChart extends StatelessWidget {
       barWidth: 2,
       dotData: FlDotData(
         getDotPainter: (spot, percent, bar, index) => FlDotCirclePainter(
-          radius: 3,
+          radius: 3.5,
           color: HBColors.whitePrimary,
-          strokeWidth: 2,
+          strokeWidth: 1,
           strokeColor: HBColors.orangePrimary,
         ),
       ),
@@ -80,12 +96,15 @@ class ScorecardTrendChart extends StatelessWidget {
       ),
     );
 
+    final valueStyle =
+        compact ? TextStyles.getBodyB5Style() : TextStyles.getBodyB2Style();
+
     return LineChart(
       LineChartData(
         minX: 0,
         maxX: (trend.length - 1).toDouble(),
         minY: 0,
-        maxY: maxY,
+        maxY: Scorecard.maxScore,
         lineBarsData: [line],
         // Value labels are tooltips pinned open on every point.
         showingTooltipIndicators: [
@@ -95,6 +114,13 @@ class ScorecardTrendChart extends StatelessWidget {
         ],
         lineTouchData: LineTouchData(
           enabled: false,
+          getTouchedSpotIndicator: (bar, indexes) => [
+            for (final _ in indexes)
+              const TouchedSpotIndicatorData(
+                FlLine(color: Colors.transparent),
+                FlDotData(show: false),
+              ),
+          ],
           touchTooltipData: LineTouchTooltipData(
             getTooltipColor: (_) => Colors.transparent,
             tooltipPadding: EdgeInsets.zero,
@@ -104,16 +130,22 @@ class ScorecardTrendChart extends StatelessWidget {
               for (final s in spots)
                 LineTooltipItem(
                   ScoreFormat.score(s.y),
-                  TextStyles.getBodyB6Style()
-                      .copyWith(color: HBColors.blackHigh),
+                  valueStyle.copyWith(color: HBColors.blackHigh),
                 ),
             ],
           ),
         ),
         gridData: const FlGridData(show: false),
+        extraLinesData: ExtraLinesData(
+          extraLinesOnTop: false,
+          horizontalLines: [
+            _guide(Scorecard.maxScore),
+            _guide(Scorecard.maxScore / 2),
+          ],
+        ),
         borderData: FlBorderData(
           show: true,
-          border: Border(bottom: BorderSide(color: HBColors.grayHigh)),
+          border: Border(bottom: BorderSide(color: _baselineColor)),
         ),
         titlesData: const FlTitlesData(show: false),
       ),

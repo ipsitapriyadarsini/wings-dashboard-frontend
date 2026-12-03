@@ -1,35 +1,42 @@
 /// Response of `rating_summary` — the tiles on top of the page.
 class RatingSummary {
-  final num average;
-  final num median;
+  /// Null when there are no ratings in the period.
+  final num? average;
+  final num? median;
   final int totalRatings;
   final int ordersServed;
-  final num capturePct;
+
+  /// Ratings as a share of orders; null when there is nothing to divide.
+  final num? capturePct;
+
+  /// Ratings of three stars or fewer.
   final int negativeRatings;
-  final num negativePct;
+  final num? negativePct;
+
+  /// Display names for the keys above, e.g. `average` -> "Average Rating".
   final Map<String, String> labels;
 
   const RatingSummary({
-    this.average = 0,
-    this.median = 0,
+    this.average,
+    this.median,
     this.totalRatings = 0,
     this.ordersServed = 0,
-    this.capturePct = 0,
+    this.capturePct,
     this.negativeRatings = 0,
-    this.negativePct = 0,
+    this.negativePct,
     this.labels = const {},
   });
 
   factory RatingSummary.fromJson(Map<String, dynamic> json) {
     final m = _data(json);
     return RatingSummary(
-      average: _num(m['average']),
-      median: _num(m['median']),
+      average: _numOrNull(m['average']),
+      median: _numOrNull(m['median']),
       totalRatings: _num(m['total_ratings']).toInt(),
       ordersServed: _num(m['orders_served']).toInt(),
-      capturePct: _num(m['capture_rate_pct']),
+      capturePct: _numOrNull(m['capture_rate_pct']),
       negativeRatings: _num(m['negative_ratings']).toInt(),
-      negativePct: _num(m['negative_pct']),
+      negativePct: _numOrNull(m['negative_pct']),
       labels: _labels(m['labels']),
     );
   }
@@ -56,8 +63,25 @@ class RatingRankRow {
         count: _num(json['count']).toInt(),
       );
 
-  static List<RatingRankRow> listFromJson(Map<String, dynamic> json) =>
-      _maps(_data(json)['rows']).map(RatingRankRow.fromJson).toList();
+}
+
+/// Response of `rating_rankings`: the ten best or the ten worst rated.
+class RatingRanking {
+  final List<RatingRankRow> rows;
+
+  /// Whether there are more than ten in all. Only then is there a bottom ten
+  /// besides the top ten.
+  final bool hasBottom;
+
+  const RatingRanking({this.rows = const [], this.hasBottom = false});
+
+  factory RatingRanking.fromJson(Map<String, dynamic> json) {
+    final data = _data(json);
+    return RatingRanking(
+      rows: _maps(data['rows']).map(RatingRankRow.fromJson).toList(),
+      hasBottom: data['split'] == true,
+    );
+  }
 }
 
 /// One complaint tag of `rating_issues`.
@@ -92,7 +116,9 @@ Map<String, String> _labels(dynamic raw) => raw is Map
     ? raw.map((k, v) => MapEntry('$k', '$v'))
     : const <String, String>{};
 
-num _num(dynamic v) {
+num _num(dynamic v) => _numOrNull(v) ?? 0;
+
+num? _numOrNull(dynamic v) {
   if (v is num) return v;
-  return num.tryParse('$v') ?? 0;
+  return v == null ? null : num.tryParse('$v');
 }

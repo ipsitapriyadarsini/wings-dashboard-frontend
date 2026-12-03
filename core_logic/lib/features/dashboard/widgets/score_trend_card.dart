@@ -14,94 +14,61 @@ import '../utils/score_date_format.dart';
 import '../utils/score_format.dart';
 
 /// Purple card showing a score out of [ScoreTrend.maxScore] with a line chart
-/// of its monthly trend. Every point is labelled with its value.
+/// of its trend. Every point is labelled with its value.
 class ScoreTrendCard extends StatelessWidget {
   final String title;
   final ScoreTrend trend;
 
-  /// A grade shown after the title in yellow, e.g. "A+".
-  final String? grade;
-
-  /// Replaces the default "Next update on: <date>" line.
-  final String? subtitle;
-
-  /// Stretches the card to its parent's width instead of the fixed web width.
-  final bool fillWidth;
+  /// Phone size: smaller text and a shorter card.
+  final bool compact;
 
   const ScoreTrendCard({
     super.key,
     required this.title,
     required this.trend,
-    this.grade,
-    this.subtitle,
-    this.fillWidth = false,
+    this.compact = false,
   });
 
-  static final Color _dividerColor =
-      HBColors.whitePrimary.withValues(alpha: 0.2);
+  static final Color _dividerColor = HBColors.grayHigh.withValues(alpha: 0.24);
 
-  static const double _width = 338;
   static const double _height = 238;
+  static const double _compactHeight = 212;
 
   @override
   Widget build(BuildContext context) {
-    final card = Container(
-      width: fillWidth ? null : Dimens.getAdjustedDimen(_width),
-      height: Dimens.getAdjustedDimen(_height),
-      padding: EdgeInsets.all(Dimens.dimen_16),
+    final sidePadding = compact ? Dimens.dimen_16 : Dimens.dimen_20;
+    final gap = SizedBox(height: compact ? Dimens.dimen_8 : Dimens.dimen_12);
+
+    // A fixed height, as the chart takes whatever the header leaves.
+    return Container(
+      height: Dimens.getAdjustedDimen(compact ? _compactHeight : _height),
+      padding: EdgeInsets.fromLTRB(
+        sidePadding,
+        Dimens.dimen_12,
+        sidePadding,
+        compact ? Dimens.dimen_16 : Dimens.dimen_20,
+      ),
       decoration: BoxDecoration(
         color: HBColors.purplePrimary,
+        border: Border.all(
+          color: HBColors.purplePrimary.withValues(alpha: 0.3),
+        ),
         borderRadius: BorderRadius.circular(Dimens.dimen_16),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildHeader(),
-          SizedBox(height: Dimens.dimen_12),
+          gap,
           Separator(
             separatorType: SeparatorType.single,
             separatorColor: _dividerColor,
           ),
-          SizedBox(height: Dimens.dimen_8),
+          gap,
           Expanded(child: _buildChart()),
-          SizedBox(height: Dimens.dimen_4),
           _buildMonthLabels(),
         ],
       ),
-    );
-    if (fillWidth) return card;
-
-    // Align gives the card loose constraints, so the fixed size holds even
-    // inside an Expanded or a stretched Column.
-    return Align(alignment: Alignment.topLeft, child: card);
-  }
-
-  Widget _buildTitle() {
-    final titleText = HBTextView(
-      data: title,
-      style: TextStyles.getHeadingH3Style(),
-      textColor: HBColors.whitePrimary,
-    );
-    if (grade == null) return titleText;
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        titleText,
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_6),
-          child: HBTextView(
-            data: '•',
-            style: TextStyles.getHeadingH3Style(),
-            textColor: HBColors.whitePrimary,
-          ),
-        ),
-        HBTextView(
-          data: grade,
-          style: TextStyles.getHeadingH3Style(),
-          textColor: HBColors.yellowPrimary,
-        ),
-      ],
     );
   }
 
@@ -116,18 +83,23 @@ class ScoreTrendCard extends StatelessWidget {
     final strings = inject<StringManager>();
 
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _buildTitle(),
-              SizedBox(height: Dimens.dimen_2),
               HBTextView(
-                data: subtitle ?? _nextUpdateText(strings),
-                // Smaller on a phone, where the score takes up part of the row.
-                style: fillWidth
+                data: title,
+                style: compact
+                    ? TextStyles.getHeadingH4Style()
+                    : TextStyles.getHeadingH2Style(),
+                textColor: HBColors.whitePrimary,
+                maxLines: 1,
+                textOverflow: TextOverflow.ellipsis,
+              ),
+              HBTextView(
+                data: _nextUpdateText(strings),
+                style: compact
                     ? TextStyles.getBodyB6Style()
                     : TextStyles.getBodyB3Style(),
                 textColor: HBColors.whitePrimary,
@@ -135,17 +107,24 @@ class ScoreTrendCard extends StatelessWidget {
             ],
           ),
         ),
+        SizedBox(width: Dimens.dimen_8),
         Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             HBTextView(
               data: ScoreFormat.score(trend.currentScore),
-              style: TextStyles.getDisplayD2BoldStyle(),
+              // The web score sits 6 closer to the line under it.
+              style: compact
+                  ? TextStyles.getDisplayD2BoldStyle()
+                  : TextStyles.getDisplayD1BoldStyle()
+                      .copyWith(height: 42 / 36),
               textColor: HBColors.yellowPrimary,
             ),
             HBTextView(
               data: '${strings.getText(key: 'out_of')} ${trend.maxScore}',
-              style: TextStyles.getBodyB2Style(),
+              style: compact
+                  ? TextStyles.getBodyB5Style()
+                  : TextStyles.getBodyB2Style(),
               textColor: HBColors.whitePrimary,
             ),
           ],
@@ -166,9 +145,9 @@ class ScoreTrendCard extends StatelessWidget {
       barWidth: 2,
       dotData: FlDotData(
         getDotPainter: (spot, percent, bar, index) => FlDotCirclePainter(
-          radius: 4,
+          radius: 3.5,
           color: HBColors.whitePrimary,
-          strokeWidth: 2,
+          strokeWidth: 1,
           strokeColor: HBColors.orangePrimary,
         ),
       ),

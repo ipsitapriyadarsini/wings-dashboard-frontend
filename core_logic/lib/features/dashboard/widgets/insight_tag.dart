@@ -9,11 +9,13 @@ import 'package:flutter/material.dart';
 import '../model/insight_item.dart';
 
 /// A small coloured label naming an insight's gap type. Checklist gaps are
-/// red; attendance and punctuality gaps are yellow.
+/// red; attendance and punctuality gaps are yellow. [compact] is the phone
+/// size.
 class InsightTag extends StatelessWidget {
   final InsightType type;
+  final bool compact;
 
-  const InsightTag({super.key, required this.type});
+  const InsightTag({super.key, required this.type, this.compact = false});
 
   (Color background, Color text) _colors() {
     switch (type) {
@@ -22,7 +24,7 @@ class InsightTag extends StatelessWidget {
         return (HBColors.redSecondary, HBColors.redPrimary);
       case InsightType.attendanceGap:
       case InsightType.punctualityGap:
-        return (HBColors.yellowSecondary, HBColors.yellowSecondary2);
+        return (HBColors.yellowSecondary, HBColors.orangePrimary);
     }
   }
 
@@ -32,8 +34,8 @@ class InsightTag extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        horizontal: Dimens.dimen_8,
-        vertical: Dimens.dimen_4,
+        horizontal: compact ? Dimens.dimen_6 : Dimens.dimen_8,
+        vertical: compact ? Dimens.dimen_4 : Dimens.dimen_6,
       ),
       decoration: BoxDecoration(
         color: background,
@@ -41,7 +43,9 @@ class InsightTag extends StatelessWidget {
       ),
       child: HBTextView(
         data: inject<StringManager>().getText(key: type.labelKey),
-        style: TextStyles.getBodyB2Style(),
+        style: compact
+            ? TextStyles.getBodyB5Style()
+            : TextStyles.getButtonTextSmallStyle(),
         textColor: text,
       ),
     );

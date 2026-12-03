@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/widgets/filter_header.dart';
@@ -20,25 +21,30 @@ import '../widgets/mobile/mobile_insights_list.dart';
 import '../widgets/mobile/ranked_cafeterias_tabs_card.dart';
 import '../widgets/operations_summary_section.dart';
 import '../widgets/score_trend_card.dart';
+import '../widgets/scorecard_section_header.dart';
 
 class MobileDashboardView extends StatefulWidget {
   final ScorecardSummary scorecardSummary;
   final OperationsSummary operationsSummary;
 
-  final String dateFilter;
+  /// The top-bar date range; empty until the user picks one.
+  final DateFilterParams date;
 
   final String dateLabel;
   final SelectedFilter selectedFilter;
 
+  /// Called with the date chip's context, to open the date ranges under it.
+  final void Function(BuildContext chipContext) onPickDate;
   final void Function(ListType? initialType) onOpenFilter;
 
   const MobileDashboardView({
     super.key,
     required this.scorecardSummary,
     required this.operationsSummary,
-    required this.dateFilter,
+    required this.date,
     required this.dateLabel,
     required this.selectedFilter,
+    required this.onPickDate,
     required this.onOpenFilter,
   });
 
@@ -48,9 +54,6 @@ class MobileDashboardView extends StatefulWidget {
 
 class _MobileDashboardViewState extends State<MobileDashboardView> {
   static const int _pageSize = 10;
-
-  // Placeholder until the API provides the score's grade.
-  static const String _grade = 'A+';
 
   final ScrollController _scrollController = ScrollController();
   late final PaginatedLoader<InsightItem> _insights;
@@ -85,7 +88,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
   /// [page] is 0-based; the API's pages start at 1.
   Future<PageResult<InsightItem>?> _fetchInsights(int page) async {
     final result = await InsightsApi.fetch(
-      dateFilter: widget.dateFilter,
+      date: widget.date,
       gap: _selectedType,
       page: page + 1,
       limit: _pageSize,
@@ -108,27 +111,30 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
     final strings = inject<StringManager>();
     final summary = widget.scorecardSummary;
     final operations = widget.operationsSummary;
-    final gap = SizedBox(height: Dimens.dimen_24);
+    final gap = SizedBox(height: Dimens.dimen_36);
 
     final content = SingleChildScrollView(
       controller: _scrollController,
       padding: EdgeInsets.fromLTRB(
         Dimens.dimen_8,
-        Dimens.dimen_8,
+        Dimens.dimen_28,
         Dimens.dimen_8,
         Dimens.dimen_24,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ScoreTrendCard(
-            title: strings.getText(key: 'sm_score'),
-            grade: _grade,
-            // No subtitle: the card shows the API's next update date.
-            trend: summary.trend,
-            fillWidth: true,
+          ScorecardSectionHeader(
+            lastUpdatedOn: summary.lastUpdatedOn,
+            compact: true,
           ),
-          SizedBox(height: Dimens.dimen_12),
+          SizedBox(height: Dimens.dimen_8),
+          ScoreTrendCard(
+            title: strings.getText(key: 'cafeteria_score'),
+            trend: summary.trend,
+            compact: true,
+          ),
+          SizedBox(height: Dimens.dimen_8),
           RankedCafeteriasTabsCard(
             topCafeterias: summary.topCafeterias,
             bottomCafeterias: summary.bottomCafeterias,
@@ -155,8 +161,14 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
         FilterHeader(
           scrollable: true,
           dateLabel: widget.dateLabel,
-          // selectedFilter: widget.selectedFilter,
+          onPickDate: widget.onPickDate,
           onOpenFilter: widget.onOpenFilter,
+          padding: EdgeInsets.fromLTRB(
+            Dimens.dimen_16,
+            Dimens.dimen_8,
+            Dimens.dimen_16,
+            Dimens.dimen_12,
+          ),
         ),
         const Separator(separatorType: SeparatorType.single),
         Expanded(

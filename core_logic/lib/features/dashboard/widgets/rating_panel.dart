@@ -4,12 +4,14 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:flutter/material.dart';
 
+import '../utils/score_format.dart';
 import 'panel_frame.dart';
 import 'star_rating.dart';
 
-/// Yellow panel with the average rating and a five-star row.
+/// Yellow panel with the average rating and a five-star row. A null [rating]
+/// shows "—" and empty stars.
 class RatingPanel extends StatelessWidget {
-  final double rating;
+  final double? rating;
 
   const RatingPanel({super.key, required this.rating});
 
@@ -26,12 +28,16 @@ class RatingPanel extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           HBTextView(
-            data: rating.toStringAsFixed(1),
+            data: ScoreFormat.scoreOrDash(rating),
             style: TextStyles.getDisplayD1BoldStyle(),
             textColor: HBColors.blackHigh,
           ),
           SizedBox(height: Dimens.dimen_4),
-          StarRating(rating: rating, size: Dimens.dimen_28),
+          StarRating(
+            rating: rating ?? 0,
+            size: Dimens.dimen_28,
+            spacing: Dimens.dimen_4,
+          ),
         ],
       ),
     );

@@ -6,22 +6,28 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:flutter/material.dart';
 
+/// A filter dropdown chip: icon, label and a down arrow. [compact] is the
+/// smaller phone size.
 class FilterHeaderChip extends StatelessWidget {
   final String iconPath;
   final String label;
   final VoidCallback? onTap;
   final Color labelColor;
+  final bool compact;
 
   const FilterHeaderChip({
     super.key,
     required this.iconPath,
     required this.label,
     this.onTap,
-    this.labelColor = HBColors.blackHigh,
+    this.labelColor = HBColors.purplePrimary,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final gap = SizedBox(width: compact ? Dimens.dimen_2 : Dimens.dimen_4);
+
     return HbGestureDetector(
       onTap: onTap,
       child: Container(
@@ -30,8 +36,8 @@ class FilterHeaderChip extends StatelessWidget {
           borderRadius: BorderRadius.circular(Dimens.dimen_24),
         ),
         padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_12,
-          vertical: Dimens.dimen_8,
+          horizontal: compact ? Dimens.dimen_10 : Dimens.dimen_12,
+          vertical: compact ? Dimens.dimen_6 : Dimens.dimen_8,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -42,13 +48,15 @@ class FilterHeaderChip extends StatelessWidget {
               width: Dimens.dimen_16,
               height: Dimens.dimen_16,
             ),
-            SizedBox(width: Dimens.dimen_4),
+            gap,
             HBTextView(
               data: label,
-              style: TextStyles.getSubHeadingS2Style(),
+              style: compact
+                  ? TextStyles.getBodyB2Style()
+                  : TextStyles.getSubHeadingS2Style(),
               textColor: labelColor,
             ),
-            SizedBox(width: Dimens.dimen_4),
+            gap,
             HBImages.getLocalSVGImage(
               HBImages.hbSpinnerClose,
               context,

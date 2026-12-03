@@ -1,5 +1,5 @@
 import 'package:equatable/equatable.dart';
-import 'package:core_flutter/core/utility/date_time_util.dart';
+import 'package:core_logic/features/dashboard/utils/score_date_format.dart';
 import '../shared/model/table_entity.dart';
 import 'document_category.dart';
 
@@ -29,8 +29,13 @@ class DocumentEntry extends Equatable implements TableEntry {
   });
 
   factory DocumentEntry.fromJson(Map<String, dynamic> json) {
-    final uploadedDate = _parseDate(json['uploaded_on']);
-    final expiryDate = _parseDate(json['valid_till']);
+    final category = DocumentCategoryExtension.fromValue(json['type']);
+    // `upload_date` is when the document was created on the server.
+    final uploadedDate = _parseDate(json['upload_date']);
+    // An incident's `valid_till` is when it was resolved, not an expiry.
+    final expiryDate = category == DocumentCategory.incident
+        ? null
+        : _parseDate(json['valid_till']);
     return DocumentEntry(
       name: json['name'],
       startDate: _formatDate(uploadedDate),
@@ -42,7 +47,7 @@ class DocumentEntry extends Equatable implements TableEntry {
       cafeteriaName: json['location_name'],
       companyIds: json['company_ids'],
       downloadUrl: json['download_url'],
-      category: DocumentCategoryExtension.fromValue(json['type']),
+      category: category,
     );
   }
 
@@ -61,7 +66,7 @@ class DocumentEntry extends Equatable implements TableEntry {
 
   static String _formatDate(DateTime? date) {
     if (date == null) return '--';
-    return DateTimeUtil.getDateWithSuffix(date);
+    return ScoreDateFormat.dayMonthYear(date);
   }
 
   int? get daysUntilExpiry {

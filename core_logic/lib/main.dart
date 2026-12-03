@@ -3,6 +3,7 @@ import 'package:core_flutter/core/localization/hb_localization_delegate.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart' as dimen;
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'features/utils/platform_specific_import/platform_admin_session.dart';
 import 'features/utils/platform_specific_import/platform_url_strategy.dart';
@@ -19,16 +20,17 @@ Future<void> entry() async {
   await setupLibraryInjection();
   await setupLocalInjection();
 
+  final session = readAdminSession();
+  // Read by the app shell for the user's name in the top bar.
+  if (!inject.isRegistered<AdminSession>()) {
+    inject.registerSingleton<AdminSession>(session);
+  }
   ApiConfig.init(
-    session: readAdminSession(),
+    session: session,
     hostBaseUrl: currentHostBaseUrl(),
   );
-  if (ApiConfig.accessToken == null) {
-    // Not logged in to the admin app on this domain.
-    if (redirectToAdminLogin()) return;
-    debugPrint('Wings Dashboard: no admin login found. For local runs pass '
-        '--dart-define=WINGS_DEV_ACCESS_TOKEN=<RC token>.');
-  }
+  // Not logged in to the admin app on this domain.
+  if (ApiConfig.accessToken == null && redirectToAdminLogin()) return;
 
   await setupNetworkInjection(
     baseUrl: ApiConfig.baseUrl,
@@ -48,6 +50,11 @@ class CoreLogicApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Wings Dashboard',
       localizationsDelegates: [
+        // Flutter's own texts and date formats; without them the date range
+        // calendar cannot name its months.
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
         HBLocalizationDelegate(throughCustomModule: true),
       ],
       supportedLocales: HBLocales.locales,

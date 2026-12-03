@@ -1,4 +1,5 @@
 import 'package:core_flutter/core/network/failure/failure.dart';
+import 'package:core_logic/features/documents/model/documents_summary.dart';
 import 'package:equatable/equatable.dart';
 
 import '../model/document_category.dart';
@@ -20,6 +21,9 @@ class DocumentsState extends Equatable {
   final DocumentCategory category;
   final DocumentTypeCounts typeCounts;
 
+  /// The tile counts; all missing until the summary API answers.
+  final DocumentsSummary summary;
+
   const DocumentsState({
     this.status = DocumentsStatus.initial,
     this.failure,
@@ -30,6 +34,7 @@ class DocumentsState extends Equatable {
     this.searchQuery = '',
     this.category = DocumentCategory.all,
     this.typeCounts = DocumentTypeCounts.empty,
+    this.summary = DocumentsSummary.empty,
   });
 
   bool get isFilterApplied =>
@@ -52,6 +57,7 @@ class DocumentsState extends Equatable {
     String? searchQuery,
     DocumentCategory? category,
     DocumentTypeCounts? typeCounts,
+    DocumentsSummary? summary,
   }) {
     return DocumentsState(
       status: status ?? this.status,
@@ -63,6 +69,7 @@ class DocumentsState extends Equatable {
       searchQuery: searchQuery ?? this.searchQuery,
       category: category ?? this.category,
       typeCounts: typeCounts ?? this.typeCounts,
+      summary: summary ?? this.summary,
     );
   }
 
@@ -77,5 +84,6 @@ class DocumentsState extends Equatable {
         searchQuery,
         category,
         typeCounts,
+        summary,
       ];
 }

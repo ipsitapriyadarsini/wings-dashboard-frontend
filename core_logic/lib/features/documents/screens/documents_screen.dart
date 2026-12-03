@@ -1,6 +1,7 @@
 import 'package:core_flutter/core/ds_widgets/gesture_detector/hb_gesture_detector.dart';
-import 'package:core_flutter/core/ds_widgets/images/hb_images.dart';
 import 'package:core_flutter/core/ds_widgets/search_bar/hb_search_bar.dart';
+import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
+import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
@@ -12,17 +13,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:core_logic/features/attendance/shared/widgets/summary_cards.dart';
+import 'package:core_logic/features/dashboard/utils/score_format.dart';
+import 'package:core_logic/features/dashboard/widgets/titled_panel.dart';
 import 'package:core_logic/features/documents/bloc/document_bloc.dart';
 import 'package:core_logic/features/documents/bloc/document_event.dart';
 import 'package:core_logic/features/documents/bloc/document_state.dart';
 import 'package:core_logic/features/documents/model/document_category.dart';
 import 'package:core_logic/features/documents/model/document_entry.dart';
+import 'package:core_logic/features/documents/model/documents_summary.dart';
 import 'package:core_logic/features/documents/repository/document_repository.dart';
 import 'package:core_logic/features/documents/shared/widget/paginated_table_widget.dart';
 import 'package:core_logic/features/documents/widget/document_error_tile.dart';
-import 'package:core_logic/features/documents/widget/document_filters.dart';
 import 'package:core_logic/features/documents/widget/document_mobile_card_config.dart';
 import 'package:core_logic/features/documents/widget/document_table_columns.dart';
+import 'package:core_logic/features/filters/model/date_filter_params.dart';
+import 'package:core_logic/features/filters/model/filter_date_range.dart';
+import 'package:core_logic/features/filters/screen/filter_home_screen/model/enums.dart'
+    as filter_enums;
+import 'package:core_logic/features/filters/screen/filter_home_screen/model/models.dart';
+import 'package:core_logic/features/filters/screen/multi_selection_filter/model/list_data_types.dart';
+import 'package:core_logic/features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import 'package:core_logic/features/filters/utils/date_range_menu.dart';
+import 'package:core_logic/features/filters/utils/filter_launcher.dart';
+import 'package:core_logic/features/filters/utils/filter_presets.dart';
+import 'package:core_logic/features/filters/widgets/filter_header.dart';
 import 'package:core_logic/features/utils/app_utils.dart';
 import 'package:core_logic/features/utils/feature_images.dart';
 
@@ -34,6 +49,10 @@ class DocumentsScreen extends StatefulWidget {
 }
 
 class _DocumentsScreenState extends State<DocumentsScreen> {
+  /// The web table scrolls sideways below this width, so its fixed columns
+  /// never squeeze the document name away.
+  static const double _minTableWidth = 900;
+
   late final DocumentsBloc _bloc;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _tabsScrollController = ScrollController();
@@ -42,6 +61,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   bool _isTabScrollRestoreScheduled = false;
   bool _isMobileNextPageRequestPending = false;
   bool _isMobileNextPageCheckScheduled = false;
+
+  SelectedFilter _selectedFilter = SelectedFilter(
+    dateRangeSelected: [],
+    optionsSelected: {},
+    filterUpdatedByUser: false,
+    responseObject: null,
+  );
+
+  final FilterDateRange _filterDateRange = FilterDateRange.yesterday();
 
   @override
   void initState() {
@@ -53,7 +81,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     });
     _mobileScrollController.addListener(_loadNextMobilePageIfNeeded);
     _bloc = DocumentsBloc(repository: DocumentsRepository())
-      ..add(LoadDocuments(fullScreen: true));
+      ..add(LoadDocuments(fullScreen: true))
+      ..add(LoadDocumentsSummary());
   }
 
   @override
@@ -78,12 +107,40 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             }
             _scheduleMobileNextPageCheck(state);
           }
-          if (state.status == DocumentsStatus.error &&
-              state.currentPageEntries.isEmpty) {
-            return isWeb ? _buildWebBody(state) : _buildMobileBody(state);
-          }
           _restoreTabScrollPosition();
-          return isWeb ? _buildWebBody(state) : _buildMobileBody(state);
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              FilterHeader(
+                dateLabel: DateRangeMenu.label(_selectedFilter),
+                selectedFilter: _selectedFilter,
+                onPickDate: _pickDate,
+                onOpenFilter: _openFilter,
+                scrollable: !isWeb,
+                showVendor: true,
+                padding: isWeb
+                    ? EdgeInsets.only(
+                        top: Dimens.dimen_24,
+                        bottom: Dimens.dimen_28,
+                      )
+                    : EdgeInsets.fromLTRB(
+                        Dimens.dimen_16,
+                        Dimens.dimen_8,
+                        Dimens.dimen_16,
+                        Dimens.dimen_12,
+                      ),
+              ),
+              Separator(
+                separatorType: SeparatorType.single,
+                separatorColor:
+                    isWeb ? HBColors.grayHigh : HBColors.purpleAccentPrimary,
+              ),
+              Expanded(
+                child: isWeb ? _buildWebBody(state) : _buildMobileBody(state),
+              ),
+            ],
+          );
         },
       ),
     );
@@ -98,166 +155,167 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
 
   Widget _buildWebBody(DocumentsState state) {
     return SingleChildScrollView(
-      child: Padding(
-        padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_40,
-          vertical: Dimens.dimen_20,
+      padding: EdgeInsets.only(
+        top: Dimens.dimen_28,
+        bottom: Dimens.dimen_200,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SummaryCardsWidget(items: _summaryItems(state.summary)),
+          SizedBox(height: Dimens.dimen_56),
+          _sectionTitle(compact: false),
+          SizedBox(height: Dimens.dimen_16),
+          _tabsAndSearch(state, isWeb: true),
+          SizedBox(height: Dimens.dimen_16),
+          if (state.status == DocumentsStatus.error)
+            DocumentsErrorTile(
+              message:
+                  inject<StringManager>().getText(key: 'unable_to_fetch_data'),
+              onRetry: () => _bloc.add(RetryDocuments()),
+              isWeb: true,
+            )
+          else
+            _buildTable(state, isWeb: true),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMobileBody(DocumentsState state) {
+    return ColoredBox(
+      color: HBColors.secondaryBackground,
+      child: SingleChildScrollView(
+        controller: _mobileScrollController,
+        padding: EdgeInsets.fromLTRB(
+          Dimens.dimen_8,
+          Dimens.dimen_24,
+          Dimens.dimen_8,
+          Dimens.dimen_24,
         ),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            DocumentFilters(
-              isWeb: true,
-              onApply: _bloc.add,
+            SummaryCardsWidget(
+              items: _summaryItems(state.summary),
+              compact: true,
             ),
-            SizedBox(height: Dimens.dimen_20),
-            Divider(height: 1, color: HBColors.grayHigh),
-            SizedBox(height: Dimens.dimen_20),
-            // _summaryCards(),
             SizedBox(height: Dimens.dimen_36),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _cardHeader(isWeb: true),
-                SizedBox(height: Dimens.dimen_12),
-                _tabsAndSearch(state, isWeb: true),
-                SizedBox(height: Dimens.dimen_12),
-                if (state.status == DocumentsStatus.error)
-                  DocumentsErrorTile(
-                    message: inject<StringManager>()
-                        .getText(key: 'unable_to_fetch_data'),
-                    onRetry: () => _bloc.add(RetryDocuments()),
-                    isWeb: true,
-                  )
-                else
-                  PaginatedTableWidget<DocumentEntry>(
-                    showShimmer: _showContentShimmer(state),
-                    currentPageEntries: state.currentPageEntries,
-                    allPageEntries: state.allPageEntries,
-                    currentPageNumber: state.params.page,
-                    currentPageSize: state.params.limit,
-                    pageContext: state.pageContext,
-                    isFilterApplied: state.isFilterApplied,
-                    onPageNumberChange: (page) =>
-                        _bloc.add(ChangeDocumentsPage(page)),
-                    onPageSizeChange: (size) =>
-                        _bloc.add(ChangeDocumentsPageSize(size)),
-                    columnConfigs: DocumentTableColumns.build(
-                      selectedCategory: state.category,
-                      onDownload: (entry) => _onDownloadTap(entry.downloadUrl),
-                    ),
-                    mobileConfigs: DocumentMobileCardConfig.build(
-                      selectedCategory: state.category,
-                      onDownload: (entry) => _onDownloadTap(entry.downloadUrl),
-                    ),
-                    areMorePagesAvailable: state.pageContext.hasMorePage,
-                    addNewPage: () => _bloc.add(LoadNextDocumentsPageMobile()),
-                    onRowTap: null,
-                  ),
-              ],
-            )
+            _sectionTitle(compact: true),
+            SizedBox(height: Dimens.dimen_8),
+            Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: HBColors.whitePrimary,
+                border: Border.all(color: HBColors.grayHigh),
+                borderRadius: BorderRadius.circular(Dimens.dimen_24),
+              ),
+              child: state.status == DocumentsStatus.error
+                  ? Column(
+                      children: [
+                        _mobileTableHeader(state),
+                        Padding(
+                          padding: EdgeInsets.all(Dimens.dimen_16),
+                          child: DocumentsErrorTile(
+                            message: inject<StringManager>()
+                                .getText(key: 'unable_to_fetch_data'),
+                            onRetry: () => _bloc.add(RetryDocuments()),
+                            isWeb: false,
+                          ),
+                        ),
+                      ],
+                    )
+                  : _buildTable(state, isWeb: false),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildMobileBody(DocumentsState state) {
-    return Container(
-      color: HBColors.secondaryBackground,
-      child: Column(
-        children: [
-          DocumentFilters(
-            isWeb: false,
-            onApply: _bloc.add,
-          ),
-          Expanded(
-            child: SingleChildScrollView(
-              controller: _mobileScrollController,
-              padding: EdgeInsets.only(bottom: Dimens.dimen_16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      Dimens.dimen_28,
-                      Dimens.dimen_28,
-                      Dimens.dimen_28,
-                      Dimens.dimen_16,
-                    ),
-                    child: _cardHeader(isWeb: false),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: Dimens.dimen_8),
-                    child: Container(
-                      clipBehavior: Clip.antiAlias,
-                      decoration: BoxDecoration(
-                        color: HBColors.whitePrimary,
-                        border: Border.all(
-                            color: HBColors.grayHigh, width: Dimens.dimen_1),
-                        borderRadius: BorderRadius.circular(Dimens.dimen_24),
-                      ),
-                      child: state.status == DocumentsStatus.error
-                          ? Column(
-                              children: [
-                                _mobileTableHeader(state),
-                                Padding(
-                                  padding: EdgeInsets.all(Dimens.dimen_16),
-                                  child: DocumentsErrorTile(
-                                    message: inject<StringManager>()
-                                        .getText(key: 'unable_to_fetch_data'),
-                                    onRetry: () => _bloc.add(RetryDocuments()),
-                                    isWeb: false,
-                                  ),
-                                ),
-                              ],
-                            )
-                          : PaginatedTableWidget<DocumentEntry>(
-                              showShimmer: _showContentShimmer(state),
-                              allPageEntries: state.allPageEntries,
-                              currentPageEntries: state.currentPageEntries,
-                              currentPageNumber: state.params.page,
-                              currentPageSize: state.params.limit,
-                              pageContext: state.pageContext,
-                              isFilterApplied: state.isFilterApplied,
-                              onPageNumberChange: (page) =>
-                                  _bloc.add(ChangeDocumentsPage(page)),
-                              onPageSizeChange: (size) =>
-                                  _bloc.add(ChangeDocumentsPageSize(size)),
-                              columnConfigs: DocumentTableColumns.build(
-                                selectedCategory: state.category,
-                                onDownload: (entry) =>
-                                    _onDownloadTap(entry.downloadUrl),
-                              ),
-                              mobileConfigs: DocumentMobileCardConfig.build(
-                                selectedCategory: state.category,
-                                onDownload: (entry) =>
-                                    _onDownloadTap(entry.downloadUrl),
-                              ),
-                              areMorePagesAvailable:
-                                  state.pageContext.hasMorePage,
-                              addNewPage: () =>
-                                  _bloc.add(LoadNextDocumentsPageMobile()),
-                              onRowTap: null,
-                              mobileListHeader: _mobileTableHeader(state),
-                              mobileCardMargin: EdgeInsets.zero,
-                              shrinkWrapMobileList: true,
-                              mobileCardDecorationBuilder: (entry, rowIndex) =>
-                                  BoxDecoration(
-                                color: rowIndex.isEven
-                                    ? HBColors.whitePrimary
-                                    : HBColors.secondaryBackground,
-                              ),
-                            ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+  /// The documents as a table on web and as a list of cards on a phone.
+  Widget _buildTable(DocumentsState state, {required bool isWeb}) {
+    return PaginatedTableWidget<DocumentEntry>(
+      showShimmer: _showContentShimmer(state),
+      currentPageEntries: state.currentPageEntries,
+      allPageEntries: state.allPageEntries,
+      currentPageNumber: state.params.page,
+      currentPageSize: state.params.limit,
+      pageContext: state.pageContext,
+      isFilterApplied: state.isFilterApplied,
+      onPageNumberChange: (page) => _bloc.add(ChangeDocumentsPage(page)),
+      onPageSizeChange: (size) => _bloc.add(ChangeDocumentsPageSize(size)),
+      columnConfigs: DocumentTableColumns.build(
+        selectedCategory: state.category,
+        onDownload: (entry) => _onDownloadTap(entry.downloadUrl),
+      ),
+      mobileConfigs: DocumentMobileCardConfig.build(
+        selectedCategory: state.category,
+        onDownload: (entry) => _onDownloadTap(entry.downloadUrl),
+      ),
+      areMorePagesAvailable: state.pageContext.hasMorePage,
+      addNewPage: () => _bloc.add(LoadNextDocumentsPageMobile()),
+      onRowTap: null,
+      emptyStateBuilder: () => _buildEmpty(state, isWeb: isWeb),
+      // Web table.
+      tableBorderRadius: Dimens.dimen_12,
+      tableBackgroundColor: HBColors.whitePrimary,
+      headerHeight: null,
+      columnGap: Dimens.dimen_28,
+      rowPadding: EdgeInsets.symmetric(
+        horizontal: Dimens.dimen_16,
+        vertical: Dimens.dimen_12,
+      ),
+      minTableWidth: _minTableWidth,
+      // Phone cards: rows of one list inside the card, alternately shaded.
+      mobileListHeader: isWeb ? null : _mobileTableHeader(state),
+      mobileCardMargin: EdgeInsets.zero,
+      mobileCardPadding: EdgeInsets.symmetric(
+        horizontal: Dimens.dimen_10,
+        vertical: Dimens.dimen_16,
+      ),
+      shrinkWrapMobileList: true,
+      mobileCardDecorationBuilder: (entry, rowIndex) => BoxDecoration(
+        color: rowIndex.isEven
+            ? HBColors.whitePrimary
+            : HBColors.secondaryBackground,
       ),
     );
+  }
+
+  /// Shown instead of the table when there is no document at all.
+  Widget _buildEmpty(DocumentsState state, {required bool isWeb}) {
+    final message = Padding(
+      padding: EdgeInsets.all(Dimens.dimen_24),
+      child: HBTextView(
+        data: inject<StringManager>().getText(key: 'no_data'),
+        style: TextStyles.getBodyB3Style(),
+        textColor: HBColors.blackLow,
+        textAlignment: TextAlign.center,
+      ),
+    );
+    if (isWeb) return message;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [_mobileTableHeader(state), message],
+    );
+  }
+
+  List<SummaryCardItem> _summaryItems(DocumentsSummary summary) {
+    SummaryCardItem item(String key, String fallback, int? count) =>
+        SummaryCardItem(
+          title: summary.label(key, fallback),
+          value: ScoreFormat.scoreOrDash(count),
+        );
+
+    return [
+      item('total_documents', 'Documents Uploaded', summary.total),
+      item('compliant', 'Compliant Documents', summary.compliant),
+      item('expired', 'Expired Documents', summary.expired),
+      item('expiring_soon', 'Expiring in <30 days', summary.expiringSoon),
+    ];
   }
 
   void _scheduleMobileNextPageCheck(DocumentsState state) {
@@ -285,61 +343,23 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _bloc.add(LoadNextDocumentsPageMobile());
   }
 
+  /// The search bar and category chips at the top of the phone card.
   Widget _mobileTableHeader(DocumentsState state) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        Dimens.dimen_16,
-        Dimens.dimen_16,
-        Dimens.dimen_16,
-        Dimens.dimen_24,
-      ),
+      padding: EdgeInsets.all(Dimens.dimen_12),
       child: _tabsAndSearch(state, isWeb: false),
     );
   }
 
-  Widget _cardHeader({required bool isWeb}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        HBImages.getLocalSVGImage(
-          FeatureImages.documentsActive,
-          context,
-          width: Dimens.dimen_24,
-          height: Dimens.dimen_24,
-        ),
-        SizedBox(width: Dimens.dimen_8),
-        Flexible(
-          child: isWeb
-              ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Flexible(
-                      child: HBTextView(
-                        data: inject<StringManager>()
-                            .getText(key: 'documents_repository_title'),
-                        style: TextStyles.getHeadingH2Style(),
-                        textColor: HBColors.blackHigh,
-                        maxLines: 1,
-                        textOverflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    HBTextView(
-                      data: inject<StringManager>()
-                          .getText(key: 'documents_repository_title'),
-                      style: TextStyles.getHeadingH4Style(),
-                      textColor: HBColors.blackHigh,
-                      maxLines: 1,
-                      textOverflow: TextOverflow.ellipsis,
-                    ),
-                  ],
-                ),
-        ),
-      ],
+  Widget _sectionTitle({required bool compact}) {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: SectionTitle(
+        iconPath: FeatureImages.documentsActive,
+        title: inject<StringManager>()
+            .getText(key: 'documents_repository_title'),
+        compact: compact,
+      ),
     );
   }
 
@@ -364,7 +384,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   Widget _tabsAndSearch(DocumentsState state, {required bool isWeb}) {
-    final tabs = _buildCategoryTabs(state);
+    final tabs = _buildCategoryTabs(state, compact: !isWeb);
     final search = SizedBox(
       width: isWeb ? Dimens.dimen_328 : double.infinity,
       child: HBSearchBar(
@@ -378,13 +398,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       return Row(
         children: [
           Expanded(
-              child: SingleChildScrollView(
-            key: const PageStorageKey<String>('documents_tabs_scroll_web'),
-            controller: _tabsScrollController,
-            scrollDirection: Axis.horizontal,
-            child: tabs,
-          )),
-          SizedBox(width: Dimens.dimen_12),
+            child: SingleChildScrollView(
+              key: const PageStorageKey<String>('documents_tabs_scroll_web'),
+              controller: _tabsScrollController,
+              scrollDirection: Axis.horizontal,
+              child: tabs,
+            ),
+          ),
+          SizedBox(width: Dimens.dimen_8),
           search,
         ],
       );
@@ -405,22 +426,42 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
-  Widget _buildCategoryTabs(DocumentsState state) {
-    final categories = DocumentCategory.values;
+  /// Every category, with Incident only while the list has incidents.
+  List<DocumentCategory> _visibleCategories(DocumentsState state) {
+    return [
+      for (final category in DocumentCategory.values)
+        if (category != DocumentCategory.incident ||
+            state.typeCounts.hasIncident ||
+            state.category == DocumentCategory.incident)
+          category,
+    ];
+  }
+
+  Widget _buildCategoryTabs(DocumentsState state, {required bool compact}) {
+    final categories = _visibleCategories(state);
+    final gap = SizedBox(width: compact ? Dimens.dimen_6 : Dimens.dimen_8);
+
     return Row(
       children: [
         for (int i = 0; i < categories.length; i++) ...[
-          _categoryTab(categories[i], state),
-          if (i != categories.length - 1) SizedBox(width: Dimens.dimen_8),
+          if (i > 0) gap,
+          _categoryTab(categories[i], state, compact: compact),
         ],
       ],
     );
   }
 
-  Widget _categoryTab(DocumentCategory category, DocumentsState state) {
+  /// One category chip, e.g. "Food Safety (3)". [compact] is the phone chip:
+  /// smaller and outlined.
+  Widget _categoryTab(
+    DocumentCategory category,
+    DocumentsState state, {
+    required bool compact,
+  }) {
     final isSelected = state.category == category;
     final label = inject<StringManager>().getText(key: category.labelKey);
     final count = state.typeCounts.countFor(category);
+
     return HbGestureDetector(
       onTap: () {
         _saveCurrentTabScrollOffset();
@@ -428,16 +469,28 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       },
       child: Container(
         padding: EdgeInsets.symmetric(
-          horizontal: Dimens.dimen_12,
-          vertical: Dimens.dimen_8,
+          horizontal: compact ? Dimens.dimen_10 : Dimens.dimen_12,
+          vertical: compact ? Dimens.dimen_6 : Dimens.dimen_8,
         ),
         decoration: BoxDecoration(
-          color: isSelected ? HBColors.purpleSecondary : HBColors.greyLow,
+          color: isSelected
+              ? HBColors.purpleSecondary
+              : HBColors.secondaryBackground,
+          border: !compact
+              ? null
+              : isSelected
+                  ? Border.all(
+                      color: HBColors.purplePrimary.withValues(alpha: 0.5),
+                      width: Dimens.dimen_0_5,
+                    )
+                  : Border.all(color: HBColors.grayHigh),
           borderRadius: BorderRadius.circular(Dimens.dimen_24),
         ),
         child: HBTextView(
           data: '$label ($count)',
-          style: TextStyles.getSubHeadingS2Style(),
+          style: compact
+              ? TextStyles.getBodyB2Style()
+              : TextStyles.getSubHeadingS2Style(),
           textColor: isSelected ? HBColors.purplePrimary : HBColors.blackLow,
         ),
       ),
@@ -448,9 +501,77 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _bloc.onSearchChanged(text);
   }
 
+  Future<void> _openFilter([ListType? initialType]) async {
+    final updated = await FilterLauncher.open(
+      context,
+      filters: [
+        ...FilterPresets.locationAndVendor(),
+      ],
+      selectedFilter: _selectedFilter,
+      screen: filter_enums.Screen.documents,
+      dateRange: _filterDateRange,
+      initialType: initialType,
+    );
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Shows [filter] in the chips and reloads the list and the tiles for it.
+  void _applyFilter(SelectedFilter filter) {
+    setState(() => _selectedFilter = filter);
+
+    // The dates of the picked range; none while no range is picked.
+    final dates = DateFilterParams.customRangeOf(filter) ??
+        FilterDateRange.forPreset(filter.selectedDateFilterKey);
+
+    _bloc
+      ..add(ApplyDocumentsFilter(
+        cityIds: _selectedIds(filter, ListType.city),
+        companyIds: _selectedIds(filter, ListType.company),
+        cafeteriaIds: _selectedIds(filter, ListType.cafe),
+        vendorIds: _selectedIds(filter, ListType.vendor),
+        startDate: dates?.startDateApi ?? '',
+        endDate: dates?.endDateApi ?? '',
+      ))
+      ..add(LoadDocumentsSummary(
+        params: DocumentsSummaryRequestParams.fromFilter(filter),
+      ));
+  }
+
+  /// Ids of every option picked in the list of [type], for the document list
+  /// API. Unlike the summary API it has no "all": it lists only what it is
+  /// given ids for, so a fully picked list is sent in full.
+  List<int> _selectedIds(SelectedFilter filter, ListType type) {
+    final ids = <int>{};
+    final options = filter.optionsSelected[type] ?? const <Object, bool>{};
+    for (final entry in options.entries) {
+      if (!entry.value) continue;
+      final option = entry.key;
+      String? id;
+      if (option is CityForFilter) {
+        id = option.id;
+      } else if (option is CompanyForFilter) {
+        id = option.id;
+      } else if (option is LocationForFilter) {
+        id = option.id;
+      } else if (option is VendorForFilter) {
+        id = option.vendorId;
+      }
+      final parsedId = id == null ? null : int.tryParse(id);
+      if (parsedId != null) ids.add(parsedId);
+    }
+    return ids.toList();
+  }
+
   void _onDownloadTap(String? url) {
     if ((url ?? '').isEmpty) {
-      HbUtils.showToast(inject<StringManager>().getText(key: 'documents_download_not_ready'));
+      HbUtils.showToast(
+          inject<StringManager>().getText(key: 'documents_download_not_ready'));
       return;
     }
     _download(url);
@@ -459,12 +580,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   Future<void> _download(String? url) async {
     final value = (url ?? '').trim();
     if (value.isEmpty) {
-      HbUtils.showToast(inject<StringManager>().getText(key: 'something_went_wrong'));
+      HbUtils.showToast(
+          inject<StringManager>().getText(key: 'something_went_wrong'));
       return;
     }
     final uri = Uri.tryParse(value);
     if (uri == null) {
-      HbUtils.showToast(inject<StringManager>().getText(key: 'something_went_wrong'));
+      HbUtils.showToast(
+          inject<StringManager>().getText(key: 'something_went_wrong'));
       return;
     }
     final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -473,7 +596,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       return;
     }
     if (mounted) {
-      HbUtils.showToast(inject<StringManager>().getText(key: 'something_went_wrong'));
+      HbUtils.showToast(
+          inject<StringManager>().getText(key: 'something_went_wrong'));
     }
   }
 }

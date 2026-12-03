@@ -7,6 +7,7 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:flutter/material.dart';
 
 import '../model/operations_summary.dart';
+import '../utils/score_format.dart';
 import 'panel_frame.dart';
 import 'rating_panel.dart';
 
@@ -39,26 +40,26 @@ class MetricPanel extends StatelessWidget {
     return Row(
       children: [
         Container(
-          width: Dimens.dimen_2 + 1,
-          height: Dimens.dimen_16,
+          width: Dimens.dimen_2,
+          height: Dimens.dimen_24,
           decoration: BoxDecoration(
             color: HBColors.purplePrimary,
             borderRadius: BorderRadius.circular(Dimens.dimen_2),
           ),
         ),
-        SizedBox(width: Dimens.dimen_8),
+        SizedBox(width: Dimens.dimen_12),
         Expanded(
           child: HBTextView(
             data: metric.label,
-            style: TextStyles.getBodyB3Style(),
+            style: TextStyles.getSubHeadingS3Style(),
             textColor: HBColors.blackHigh,
             maxLines: 1,
             textOverflow: TextOverflow.ellipsis,
           ),
         ),
         HBTextView(
-          data: '${metric.percent}%',
-          style: TextStyles.getHeadingH3Style(),
+          data: ScoreFormat.percent(metric.percent),
+          style: TextStyles.getHeadingH1Style(),
           textColor: HBColors.blackHigh,
         ),
       ],
