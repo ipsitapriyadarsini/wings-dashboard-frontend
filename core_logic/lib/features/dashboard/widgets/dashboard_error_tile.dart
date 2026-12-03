@@ -11,10 +11,10 @@ import 'package:flutter/material.dart';
 
 import '../../utils/feature_images.dart';
 
-/// Shown in place of a section whose request failed: "Unable to fetch data"
-/// and a button that sends the request again. Same as the Nexus tile.
+/// Shown in place of a section whose request failed, with an optional retry
+/// button. Same as the Nexus tile.
 class DashboardErrorTile extends StatelessWidget {
-  final VoidCallback onRetry;
+  final VoidCallback? onRetry;
   final double minHeight;
 
   const DashboardErrorTile({
@@ -26,6 +26,7 @@ class DashboardErrorTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
+    final retry = onRetry;
     return Container(
       width: double.infinity,
       constraints: BoxConstraints(minHeight: minHeight),

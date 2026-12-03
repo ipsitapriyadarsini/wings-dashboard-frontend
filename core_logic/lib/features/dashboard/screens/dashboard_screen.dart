@@ -20,11 +20,10 @@ import '../bloc/cafe_score_event.dart';
 import '../bloc/cafe_score_state.dart';
 import '../bloc/metrics_tiles_bloc.dart';
 import '../bloc/metrics_tiles_event.dart';
-import '../bloc/metrics_tiles_state.dart';
 import '../widgets/dashboard_error_tile.dart';
 import '../widgets/dashboard_shimmer.dart';
 import '../widgets/insights_section.dart';
-import '../widgets/operations_summary_section.dart';
+import '../widgets/metrics_tiles_display.dart';
 import '../widgets/scorecard_section_header.dart';
 import '../widgets/scorecard_summary_section.dart';
 import 'mobile_dashboard_view.dart';
@@ -203,21 +202,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// The rating, attendance and checklist panels for the state of the
   /// `metrics_tiles` request.
   Widget _buildOperations({required bool compact}) {
-    return BlocBuilder<MetricsTilesBloc, MetricsTilesState>(
+    return MetricsTilesDisplay(
       bloc: _metricsTilesBloc,
-      builder: (context, state) => switch (state) {
-        MetricsTilesLoading() => OperationsSummaryShimmer(compact: compact),
-        MetricsTilesError() => DashboardErrorTile(
-            onRetry: _loadMetricsTiles,
-            minHeight: Dimens.getAdjustedDimen(
-              compact ? _compactErrorHeight : _operationsErrorHeight,
-            ),
-          ),
-        MetricsTilesLoaded(:final summary) => OperationsSummarySection(
-            summary: summary,
-            compact: compact,
-          ),
-      },
+      compact: compact,
+      onRetry: _loadMetricsTiles,
+      errorMinHeight: Dimens.getAdjustedDimen(
+        compact ? _compactErrorHeight : _operationsErrorHeight,
+      ),
     );
   }
 

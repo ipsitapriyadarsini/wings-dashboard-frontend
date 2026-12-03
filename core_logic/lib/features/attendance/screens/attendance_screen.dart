@@ -1,15 +1,11 @@
-import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
 import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
-import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
-import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
-import 'package:core_flutter/core/res/styles/styles.dart';
-import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/model/filter_date_range.dart';
 import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
@@ -20,6 +16,9 @@ import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
+import '../../dashboard/bloc/metrics_tiles_bloc.dart';
+import '../../dashboard/bloc/metrics_tiles_event.dart';
+import '../../dashboard/widgets/metrics_tiles_display.dart';
 import '../bloc/attendance_bloc.dart';
 import '../bloc/attendance_event.dart';
 import '../bloc/attendance_state.dart';
@@ -34,17 +33,17 @@ class AttendanceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocProvider(
-      create: (context) {
-        final bloc = AttendanceBloc(
-          repository: AttendanceSummaryRepository(),
-        )..add(FetchAttendanceSummary());
-        AttendanceDisplayWidget.fetchRankings(
-          bloc,
-          const AttendanceSummaryRequestParams(),
-        );
-        return bloc;
-      },
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(
+          create: (context) {
+            return AttendanceBloc(
+              repository: AttendanceSummaryRepository(),
+            );
+          },
+        ),
+        BlocProvider(create: (_) => MetricsTilesBloc()),
+      ],
       child: const _AttendanceScreenContent(),
     );
   }
@@ -69,6 +68,35 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
   );
 
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMetricsTiles();
+    _loadAttendanceSummary();
+    _loadRankings();
+  }
+
+  void _loadMetricsTiles() {
+    context.read<MetricsTilesBloc>().add(
+          GetMetricsTiles(date: DateFilterParams.fromFilter(_selectedFilter)),
+        );
+  }
+
+  void _loadRankings() {
+    AttendanceDisplayWidget.fetchRankings(
+      context.read<AttendanceBloc>(),
+      AttendanceSummaryRequestParams.fromFilter(_selectedFilter),
+    );
+  }
+
+  void _loadAttendanceSummary() {
+    context.read<AttendanceBloc>().add(
+          FetchAttendanceSummary(
+            params: AttendanceSummaryRequestParams.fromFilter(_selectedFilter),
+          ),
+        );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +143,7 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
                         Dimens.dimen_8,
                         Dimens.dimen_24,
                       ),
-                child: _buildContent(state, compact: !isWeb),
+                child: _buildContent(context, state, compact: !isWeb),
               );
               return isWeb
                   ? scroll
@@ -130,35 +158,26 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
     );
   }
 
-  Widget _buildContent(AttendanceState state, {required bool compact}) {
-    final summary = state.summary;
-
-    if (summary == null && state.summaryLoading) {
-      return Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: ProgressLoader.getFullScreenLoader(),
-      );
-    }
-    if (summary == null && state.summaryFailure != null) {
-      return Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: HBTextView(
-          data: inject<StringManager>().getText(key: 'something_went_wrong'),
-          style: TextStyles.getSubHeadingS1Style(),
-          textColor: HBColors.blackMedium,
-          textAlignment: TextAlign.center,
-        ),
-      );
-    }
+  Widget _buildContent(
+    BuildContext context,
+    AttendanceState state, {
+    required bool compact,
+  }) {
+    final summaryCards = state.summary == null && state.summaryFailure != null
+        ? MetricsTilesDisplay(
+            compact: compact,
+            onRetry: _loadAttendanceSummary,
+            onTileTap: _loadAttendanceSummary,
+          )
+        : SummaryCardsWidget(
+            items: _summaryItems(state.summary),
+            compact: compact,
+          );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (summary != null)
-          SummaryCardsWidget(
-            items: _summaryItems(summary),
-            compact: compact,
-          ),
+        summaryCards,
         AttendanceDisplayWidget(
           state: state,
           selectedFilter: _selectedFilter,
@@ -168,26 +187,26 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
     );
   }
 
-  List<SummaryCardItem> _summaryItems(AttendanceSummaryModel summary) {
+  List<SummaryCardItem> _summaryItems(AttendanceSummaryModel? summary) {
     String label(String key, String fallback) =>
-        summary.labels[key]?.toString() ?? fallback;
+        summary?.labels[key]?.toString() ?? fallback;
 
     return [
       SummaryCardItem(
         title: label('total_rosters', 'No. of Rosters'),
-        value: '${summary.totalRosters}',
+        value: summary == null ? '-' : '${summary.totalRosters}',
       ),
       SummaryCardItem.percent(
-        title: label('sm_attendance_pct', 'SM Attendance'),
-        value: summary.smAttendancePct,
+        title: label('sm_attendance_pct', 'Attendance'),
+        value: summary?.smAttendancePct,
       ),
       SummaryCardItem.percent(
         title: label('punctuality_pct', 'Punctuality'),
-        value: summary.punctualityPct,
+        value: summary?.punctualityPct,
       ),
       SummaryCardItem.percent(
         title: label('no_show_pct', 'No Show'),
-        value: summary.noShowPct,
+        value: summary?.noShowPct,
       ),
     ];
   }
@@ -217,7 +236,6 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
 
     final bloc = context.read<AttendanceBloc>();
     final filters = AttendanceSummaryRequestParams.fromFilter(filter);
-    bloc.add(FetchAttendanceSummary(params: filters));
     AttendanceDisplayWidget.fetchRankings(bloc, filters);
   }
 }
