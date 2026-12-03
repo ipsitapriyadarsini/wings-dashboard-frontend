@@ -324,7 +324,7 @@ class _InsightRow extends StatelessWidget {
     );
   }
 
-  Widget _tag() => InsightTag(type: item.type);
+  Widget _tag() => InsightTag(type: item.type, label: item.label);
 
   Widget _chevron(BuildContext context) {
     return HBImages.getLocalSVGImage(

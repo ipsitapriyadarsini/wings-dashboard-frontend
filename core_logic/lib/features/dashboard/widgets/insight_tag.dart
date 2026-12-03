@@ -13,9 +13,17 @@ import '../model/insight_item.dart';
 /// size.
 class InsightTag extends StatelessWidget {
   final InsightType type;
+
+  /// The API's name for the gap; ours is shown when it is null.
+  final String? label;
   final bool compact;
 
-  const InsightTag({super.key, required this.type, this.compact = false});
+  const InsightTag({
+    super.key,
+    required this.type,
+    this.label,
+    this.compact = false,
+  });
 
   (Color background, Color text) _colors() {
     switch (type) {
@@ -42,7 +50,7 @@ class InsightTag extends StatelessWidget {
         borderRadius: BorderRadius.circular(Dimens.dimen_4),
       ),
       child: HBTextView(
-        data: inject<StringManager>().getText(key: type.labelKey),
+        data: label ?? inject<StringManager>().getText(key: type.labelKey),
         style: compact
             ? TextStyles.getBodyB5Style()
             : TextStyles.getButtonTextSmallStyle(),

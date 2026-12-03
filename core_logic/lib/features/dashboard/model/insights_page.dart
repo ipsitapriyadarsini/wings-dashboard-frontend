@@ -36,11 +36,13 @@ class InsightsPage {
       final row = _map(raw);
       final type = InsightType.fromApiKey(row['gap']?.toString());
       if (type == null) continue;
+      final label = row['gap_label']?.toString().trim() ?? '';
       items.add(InsightItem(
         cafeteriaName: row['name']?.toString() ?? '',
         city: row['city']?.toString() ?? '',
         description: row['content']?.toString() ?? '',
         type: type,
+        label: label.isEmpty ? null : label,
       ));
     }
 

@@ -174,7 +174,7 @@ class _InsightCard extends StatelessWidget {
             ),
           ),
           SizedBox(width: Dimens.dimen_4),
-          InsightTag(type: item.type, compact: true),
+          InsightTag(type: item.type, label: item.label, compact: true),
           SizedBox(width: Dimens.dimen_6),
           HBImages.getLocalSVGImage(
             HBImages.rightArrow,

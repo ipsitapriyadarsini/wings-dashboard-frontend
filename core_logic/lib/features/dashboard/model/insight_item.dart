@@ -27,10 +27,14 @@ class InsightItem {
   final String description;
   final InsightType type;
 
+  /// The API's name for the gap (`gap_label`); null when it sends none.
+  final String? label;
+
   const InsightItem({
     required this.cafeteriaName,
     required this.city,
     required this.description,
     required this.type,
+    this.label,
   });
 }
