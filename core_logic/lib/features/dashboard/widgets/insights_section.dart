@@ -12,6 +12,7 @@ import '../../utils/feature_images.dart';
 import '../api/insights_api.dart';
 import '../model/insight_item.dart';
 import '../model/insights_page.dart';
+import 'dashboard_error_tile.dart';
 import 'insight_filter_chip.dart';
 import 'insight_tag.dart';
 import 'panel_frame.dart';
@@ -168,6 +169,8 @@ class _InsightsSectionState extends State<InsightsSection> {
   }
 
   Widget _buildList(bool isWide) {
+    if (_failed) return DashboardErrorTile(onRetry: _load);
+
     final totalPages = _totalPages();
     final page = _page.clamp(1, totalPages);
     final pageItems = _items;
@@ -191,11 +194,8 @@ class _InsightsSectionState extends State<InsightsSection> {
                             ),
                           )
                         : HBTextView(
-                            data: inject<StringManager>().getText(
-                              key: _failed
-                                  ? 'something_went_wrong'
-                                  : 'no_results',
-                            ),
+                            data: inject<StringManager>()
+                                .getText(key: 'no_results'),
                             style: TextStyles.getBodyB3Style(),
                             textColor: HBColors.blackLow,
                           ),

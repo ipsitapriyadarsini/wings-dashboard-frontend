@@ -1,14 +1,6 @@
-import 'package:core_flutter/core/ds_widgets/button/buttonTypeEnum/hb_button_type.dart';
-import 'package:core_flutter/core/ds_widgets/button/widget/hb_button.dart';
-import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
 import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
-import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
-import 'package:core_flutter/core/localization/string_manager.dart';
-import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
-import 'package:core_flutter/core/res/styles/styles.dart';
-import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
@@ -23,17 +15,24 @@ import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
-import '../api/metrics_tiles_api.dart';
 import '../bloc/cafe_score_bloc.dart';
 import '../bloc/cafe_score_event.dart';
 import '../bloc/cafe_score_state.dart';
-import '../model/operations_summary.dart';
-import '../model/scorecard_summary.dart';
+import '../bloc/metrics_tiles_bloc.dart';
+import '../bloc/metrics_tiles_event.dart';
+import '../bloc/metrics_tiles_state.dart';
+import '../widgets/dashboard_error_tile.dart';
+import '../widgets/dashboard_shimmer.dart';
 import '../widgets/insights_section.dart';
 import '../widgets/operations_summary_section.dart';
+import '../widgets/scorecard_section_header.dart';
 import '../widgets/scorecard_summary_section.dart';
 import 'mobile_dashboard_view.dart';
 
+/// The dashboard: the scorecards, the rating, attendance and checklist
+/// panels, and the insights. Each section has its own request; the three are
+/// sent together, and a section whose request fails shows a retry in its own
+/// place while the others carry on.
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
 
@@ -63,26 +62,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     'last_3_months',
   };
 
+  /// Heights of the error tile that stands in for a section, close to the
+  /// section's own so the page does not jump.
+  static const double _scorecardsErrorHeight = 262;
+  static const double _operationsErrorHeight = 172;
+  static const double _compactErrorHeight = 200;
+
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
 
   final CafeScoreBloc _cafeScoreBloc = CafeScoreBloc();
+  final MetricsTilesBloc _metricsTilesBloc = MetricsTilesBloc();
 
-  /// All values are missing until the tiles API answers.
-  OperationsSummary _operationsSummary = const OperationsSummary();
-
-  /// Bumped per tiles request, so a response that arrives late is dropped.
-  int _operationsRequestId = 0;
+  /// Bumped when the filters change. It keys the insights list, which sends
+  /// its own request, so a new selection starts that list again.
+  int _selectionId = 0;
 
   @override
   void initState() {
     super.initState();
     _loadCafeScore();
-    _loadOperationsSummary();
+    _loadMetricsTiles();
   }
 
   @override
   void dispose() {
     _cafeScoreBloc.close();
+    _metricsTilesBloc.close();
     super.dispose();
   }
 
@@ -100,77 +105,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _loadCafeScore() {
-    _cafeScoreBloc.add(GetCafeScore(
-      dateFilter: _scoreDateFilter,
-    ));
+    _cafeScoreBloc.add(GetCafeScore(dateFilter: _scoreDateFilter));
   }
 
-  /// Loads the rating, attendance and checklist tiles. They show "—" until
-  /// the response arrives, and when the request fails.
-  Future<void> _loadOperationsSummary() async {
-    final id = ++_operationsRequestId;
-
-    final summary = await MetricsTilesApi.fetch(date: _topBarDate);
-    if (!mounted || id != _operationsRequestId) return;
-
-    setState(() => _operationsSummary = summary ?? const OperationsSummary());
+  void _loadMetricsTiles() {
+    _metricsTilesBloc.add(GetMetricsTiles(date: _topBarDate));
   }
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<CafeScoreBloc, CafeScoreState>(
-      bloc: _cafeScoreBloc,
-      builder: (context, state) {
-        switch (state) {
-          case CafeScoreLoading():
-            return Center(child: ProgressLoader.getFullScreenLoader());
-          case CafeScoreError():
-            return _buildError(state.networkFailure.message);
-          case CafeScoreLoaded():
-            return _buildDashboard(context, state.response.toSummary());
-        }
-      },
-    );
-  }
+    final compact = !AppUtils.isWebView(context);
+    final scorecards = _buildScorecards(compact: compact);
+    final operations = _buildOperations(compact: compact);
 
-  Widget _buildError(String message) {
-    final strings = inject<StringManager>();
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            HBTextView(
-              data: message.isNotEmpty
-                  ? message
-                  : strings.getText(key: 'something_went_wrong'),
-              style: TextStyles.getHeadingH4Style(),
-              textColor: HBColors.blackHigh,
-              textAlignment: TextAlign.center,
-            ),
-            SizedBox(height: Dimens.dimen_16),
-            HBButton(
-              buttonType: ButtonType.primary,
-              buttonState: ButtonState.defaultState,
-              buttonSize: ButtonSize.half,
-              onPressed: _loadCafeScore,
-              label: strings.getText(key: 'retry'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildDashboard(
-    BuildContext context,
-    ScorecardSummary scorecardSummary,
-  ) {
-    if (!AppUtils.isWebView(context)) {
+    if (compact) {
       return MobileDashboardView(
-        scorecardSummary: scorecardSummary,
-        operationsSummary: _operationsSummary,
+        key: ValueKey(_selectionId),
+        scorecards: scorecards,
+        operations: operations,
         date: _topBarDate,
         dateLabel: DateRangeMenu.label(_selectedFilter),
         selectedFilter: _selectedFilter,
@@ -201,16 +153,71 @@ class _DashboardScreenState extends State<DashboardScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                ScorecardSummarySection(summary: scorecardSummary),
+                scorecards,
                 SizedBox(height: Dimens.dimen_56),
-                OperationsSummarySection(summary: _operationsSummary),
+                operations,
                 SizedBox(height: Dimens.dimen_56),
-                InsightsSection(date: _topBarDate),
+                InsightsSection(
+                  key: ValueKey(_selectionId),
+                  date: _topBarDate,
+                ),
               ],
             ),
           ),
         ),
       ],
+    );
+  }
+
+  /// The scorecards section for the state of the `cafe_score` request. The
+  /// section's title stays while it loads and when it fails.
+  Widget _buildScorecards({required bool compact}) {
+    Widget titled(Widget body) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ScorecardSectionHeader(lastUpdatedOn: null, compact: compact),
+            SizedBox(height: Dimens.dimen_8),
+            body,
+          ],
+        );
+
+    return BlocBuilder<CafeScoreBloc, CafeScoreState>(
+      bloc: _cafeScoreBloc,
+      builder: (context, state) => switch (state) {
+        CafeScoreLoading() => titled(ScorecardSummaryShimmer(compact: compact)),
+        CafeScoreError() => titled(DashboardErrorTile(
+            onRetry: _loadCafeScore,
+            minHeight: Dimens.getAdjustedDimen(
+              compact ? _compactErrorHeight : _scorecardsErrorHeight,
+            ),
+          )),
+        CafeScoreLoaded(:final response) => ScorecardSummarySection(
+            summary: response.toSummary(),
+            compact: compact,
+          ),
+      },
+    );
+  }
+
+  /// The rating, attendance and checklist panels for the state of the
+  /// `metrics_tiles` request.
+  Widget _buildOperations({required bool compact}) {
+    return BlocBuilder<MetricsTilesBloc, MetricsTilesState>(
+      bloc: _metricsTilesBloc,
+      builder: (context, state) => switch (state) {
+        MetricsTilesLoading() => OperationsSummaryShimmer(compact: compact),
+        MetricsTilesError() => DashboardErrorTile(
+            onRetry: _loadMetricsTiles,
+            minHeight: Dimens.getAdjustedDimen(
+              compact ? _compactErrorHeight : _operationsErrorHeight,
+            ),
+          ),
+        MetricsTilesLoaded(:final summary) => OperationsSummarySection(
+            summary: summary,
+            compact: compact,
+          ),
+      },
     );
   }
 
@@ -232,14 +239,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (updated != null && mounted) _applyFilter(updated);
   }
 
-  /// Shows [filter] in the chips and reloads the page for it.
+  /// Shows [filter] in the chips and sends all three requests again for it.
   void _applyFilter(SelectedFilter filter) {
     setState(() {
       _selectedFilter = filter;
-      // Clears the tiles of the previous range while the new ones load.
-      _operationsSummary = const OperationsSummary();
+      _selectionId++;
     });
     _loadCafeScore();
-    _loadOperationsSummary();
+    _loadMetricsTiles();
   }
 }

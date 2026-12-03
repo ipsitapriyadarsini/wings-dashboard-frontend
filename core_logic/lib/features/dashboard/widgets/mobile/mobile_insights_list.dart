@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import '../../../utils/feature_images.dart';
 import '../../model/insight_item.dart';
+import '../dashboard_error_tile.dart';
 import '../insight_filter_chip.dart';
 import '../insight_tag.dart';
 import '../titled_panel.dart';
@@ -26,8 +27,12 @@ class MobileInsightsList extends StatelessWidget {
   final ValueChanged<InsightType?> onSelectType;
   final bool isLoadingMore;
 
-  /// Whether the last request failed; shown instead of the empty message.
+  /// Whether the last request failed. An error tile with a retry is shown
+  /// under the insights loaded before it.
   final bool loadFailed;
+
+  /// Sends the failed request again.
+  final VoidCallback onRetry;
 
   const MobileInsightsList({
     super.key,
@@ -37,6 +42,7 @@ class MobileInsightsList extends StatelessWidget {
     required this.selectedType,
     required this.onSelectType,
     required this.isLoadingMore,
+    required this.onRetry,
     this.loadFailed = false,
   });
 
@@ -57,16 +63,16 @@ class MobileInsightsList extends StatelessWidget {
         SizedBox(height: Dimens.dimen_8),
         _buildChips(),
         SizedBox(height: Dimens.dimen_8),
-        if (items.isEmpty && !isLoadingMore)
-          _buildEmpty(
-            loadFailed ? 'something_went_wrong' : 'no_results',
-          )
+        if (items.isEmpty && !isLoadingMore && !loadFailed)
+          _buildEmpty()
         else
           for (final item in items) ...[
             _InsightCard(item: item),
             SizedBox(height: Dimens.dimen_8),
           ],
         if (isLoadingMore) _buildLoader(),
+        if (loadFailed)
+          DashboardErrorTile(onRetry: onRetry, minHeight: Dimens.dimen_200),
       ],
     );
   }
@@ -100,12 +106,12 @@ class MobileInsightsList extends StatelessWidget {
     );
   }
 
-  Widget _buildEmpty(String messageKey) {
+  Widget _buildEmpty() {
     return Padding(
       padding: EdgeInsets.all(Dimens.dimen_24),
       child: Center(
         child: HBTextView(
-          data: inject<StringManager>().getText(key: messageKey),
+          data: inject<StringManager>().getText(key: 'no_results'),
           style: TextStyles.getBodyB3Style(),
           textColor: HBColors.blackLow,
         ),

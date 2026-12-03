@@ -11,19 +11,29 @@ import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
 import '../model/scorecard_summary.dart';
+import 'mobile/ranked_cafeterias_tabs_card.dart';
 import 'ranked_cafeterias_card.dart';
 import 'score_trend_card.dart';
 import 'scorecard_section_header.dart';
 
+/// The scorecards section: the cafeteria score with its trend, and the best
+/// and worst cafeterias. [compact] is the phone layout.
 class ScorecardSummarySection extends StatelessWidget {
   final ScorecardSummary summary;
+  final bool compact;
 
-  const ScorecardSummarySection({super.key, required this.summary});
+  const ScorecardSummarySection({
+    super.key,
+    required this.summary,
+    this.compact = false,
+  });
 
   static const double _wideLayoutMinWidth = 900;
 
   @override
   Widget build(BuildContext context) {
+    if (compact) return _buildCompactLayout(context);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -43,6 +53,32 @@ class ScorecardSummarySection extends StatelessWidget {
                     ? _buildWideLayout(context)
                     : _buildNarrowLayout(context),
           ),
+        ),
+      ],
+    );
+  }
+
+  /// The score card above the two rankings, which share a card with tabs.
+  Widget _buildCompactLayout(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ScorecardSectionHeader(
+          lastUpdatedOn: summary.lastUpdatedOn,
+          compact: true,
+        ),
+        SizedBox(height: Dimens.dimen_8),
+        ScoreTrendCard(
+          title: inject<StringManager>().getText(key: 'cafeteria_score'),
+          trend: summary.trend,
+          compact: true,
+        ),
+        SizedBox(height: Dimens.dimen_8),
+        RankedCafeteriasTabsCard(
+          topCafeterias: summary.topCafeterias,
+          bottomCafeterias: summary.bottomCafeterias,
+          onViewAll: () => context.go(AppRoutes.scorecards.fullPath),
         ),
       ],
     );
