@@ -12,11 +12,13 @@ import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/model/filter_date_range.dart';
 import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/date_range_menu.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
@@ -50,8 +52,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   // The score card's range until the user picks one it supports.
   static const String _defaultScoreDateFilter = 'last_month';
 
-  /// The score card only takes whole weeks and months. The API rejects the
-  /// top bar's other ranges (today, yesterday, last 7 or 30 days).
+  /// The score card only takes completed weeks and whole months. The API
+  /// rejects the top bar's other ranges: today, yesterday, last 7 or 30 days,
+  /// and a custom range of single days.
   static const Set<String> _scoreDateFilters = {
     'this_week',
     'last_week',
@@ -83,13 +86,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
     super.dispose();
   }
 
-  /// API key of the top-bar date range, for the tiles and the insights. Null
-  /// until the user picks one; the API then uses its default, yesterday.
-  String? get _topBarDateFilter => _selectedFilter.selectedDateFilterKey;
+  /// The top-bar date range, for the tiles and the insights. Empty until the
+  /// user picks one; the API then uses its default, yesterday.
+  DateFilterParams get _topBarDate =>
+      DateFilterParams.fromFilter(_selectedFilter);
 
   /// The top-bar range when the score card supports it, else its default.
   String get _scoreDateFilter {
-    final picked = _topBarDateFilter;
+    final picked = _selectedFilter.selectedDateFilterKey;
     return picked != null && _scoreDateFilters.contains(picked)
         ? picked
         : _defaultScoreDateFilter;
@@ -106,7 +110,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _loadOperationsSummary() async {
     final id = ++_operationsRequestId;
 
-    final summary = await MetricsTilesApi.fetch(dateFilter: _topBarDateFilter);
+    final summary = await MetricsTilesApi.fetch(date: _topBarDate);
     if (!mounted || id != _operationsRequestId) return;
 
     setState(() => _operationsSummary = summary ?? const OperationsSummary());
@@ -167,9 +171,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       return MobileDashboardView(
         scorecardSummary: scorecardSummary,
         operationsSummary: _operationsSummary,
-        dateFilter: _topBarDateFilter,
-        dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+        date: _topBarDate,
+        dateLabel: DateRangeMenu.label(_selectedFilter),
         selectedFilter: _selectedFilter,
+        onPickDate: _pickDate,
         onOpenFilter: _openDashboardFilter,
       );
     }
@@ -178,7 +183,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         FilterHeader(
-          dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+          dateLabel: DateRangeMenu.label(_selectedFilter),
+          onPickDate: _pickDate,
           onOpenFilter: _openDashboardFilter,
           padding: EdgeInsets.only(
             top: Dimens.dimen_24,
@@ -199,7 +205,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 SizedBox(height: Dimens.dimen_56),
                 OperationsSummarySection(summary: _operationsSummary),
                 SizedBox(height: Dimens.dimen_56),
-                InsightsSection(dateFilter: _topBarDateFilter),
+                InsightsSection(date: _topBarDate),
               ],
             ),
           ),
@@ -211,20 +217,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _openDashboardFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
-      filters: FilterPresets.dateAndLocation(),
+      filters: FilterPresets.location(),
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.dashboard,
       dateRange: _dateRange,
       initialType: initialType,
     );
-    if (updated != null && mounted) {
-      setState(() {
-        _selectedFilter = updated;
-        // Clears the tiles of the previous range while the new ones load.
-        _operationsSummary = const OperationsSummary();
-      });
-      _loadCafeScore();
-      _loadOperationsSummary();
-    }
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Shows [filter] in the chips and reloads the page for it.
+  void _applyFilter(SelectedFilter filter) {
+    setState(() {
+      _selectedFilter = filter;
+      // Clears the tiles of the previous range while the new ones load.
+      _operationsSummary = const OperationsSummary();
+    });
+    _loadCafeScore();
+    _loadOperationsSummary();
   }
 }

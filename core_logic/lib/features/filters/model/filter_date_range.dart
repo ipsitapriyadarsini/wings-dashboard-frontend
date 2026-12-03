@@ -94,6 +94,30 @@ class FilterDateRange {
     );
   }
 
+  /// The dates the top-bar preset with API key [key] stands for today, or
+  /// null when [key] is not one of them.
+  static FilterDateRange? forPreset(String? key) {
+    switch (key) {
+      case 'today':
+        return FilterDateRange.today();
+      case 'yesterday':
+        return FilterDateRange.yesterday();
+      case 'this_week':
+        return FilterDateRange.thisWeek();
+      case 'last_week':
+        return FilterDateRange.lastWeek();
+      case 'last_7_days':
+        return FilterDateRange.last7Days();
+      case 'this_month':
+        return FilterDateRange.thisMonth();
+      case 'last_month':
+        return FilterDateRange.lastMonth();
+      case 'last_30_days':
+        return FilterDateRange.last30Days();
+    }
+    return null;
+  }
+
   factory FilterDateRange.custom(DateTime start, DateTime end) {
     return FilterDateRange(
       startDate: start,
@@ -105,9 +129,11 @@ class FilterDateRange {
   String get startDateApi => _toApiFormat(startDate);
   String get endDateApi => _toApiFormat(endDate);
 
-  /// Format `01st Jun'25 - 30th Jun'25`. Preset options use localized label via `StringManager` instead.
+  /// Format `01st Jun'25 - 30th Jun'25`, or one date for a single day. Preset
+  /// options use localized label via `StringManager` instead.
   String get customRangeDisplay {
     final start = DateTimeUtil.getDateWithSuffix(startDate);
+    if (DateTimeUtil.isSameDay(startDate, endDate)) return start;
     final end = DateTimeUtil.getDateWithSuffix(endDate);
     return '$start - $end';
   }

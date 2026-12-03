@@ -27,13 +27,14 @@ import 'package:core_logic/features/documents/shared/widget/paginated_table_widg
 import 'package:core_logic/features/documents/widget/document_error_tile.dart';
 import 'package:core_logic/features/documents/widget/document_mobile_card_config.dart';
 import 'package:core_logic/features/documents/widget/document_table_columns.dart';
-import 'package:core_logic/features/filters/model/cafeteria_filters_response.dart';
+import 'package:core_logic/features/filters/model/date_filter_params.dart';
 import 'package:core_logic/features/filters/model/filter_date_range.dart';
 import 'package:core_logic/features/filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import 'package:core_logic/features/filters/screen/filter_home_screen/model/models.dart';
 import 'package:core_logic/features/filters/screen/multi_selection_filter/model/list_data_types.dart';
 import 'package:core_logic/features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import 'package:core_logic/features/filters/utils/date_range_menu.dart';
 import 'package:core_logic/features/filters/utils/filter_launcher.dart';
 import 'package:core_logic/features/filters/utils/filter_presets.dart';
 import 'package:core_logic/features/filters/widgets/filter_header.dart';
@@ -112,8 +113,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               FilterHeader(
-                dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+                dateLabel: DateRangeMenu.label(_selectedFilter),
                 selectedFilter: _selectedFilter,
+                onPickDate: _pickDate,
                 onOpenFilter: _openFilter,
                 scrollable: !isWeb,
                 showVendor: true,
@@ -503,38 +505,41 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     final updated = await FilterLauncher.open(
       context,
       filters: [
-        FilterPresets.selectedFilters(),
-        FilterPresets.dateRange(),
-        FilterPresets.cities(),
-        FilterPresets.companies(),
-        FilterPresets.cafeterias(),
-        FilterPresets.vendors(),
+        ...FilterPresets.locationAndVendor(),
       ],
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.documents,
       dateRange: _filterDateRange,
       initialType: initialType,
     );
-    if (updated == null || !mounted) return;
+    if (updated != null && mounted) _applyFilter(updated);
+  }
 
-    setState(() => _selectedFilter = updated);
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
+    if (updated != null && mounted) _applyFilter(updated);
+  }
 
-    final response = updated.responseObject;
-    final dateOption = response is CafeteriaFiltersResponse
-        ? response.dateFilters.optionForKey(updated.selectedDateFilterKey)
-        : null;
+  /// Shows [filter] in the chips and reloads the list and the tiles for it.
+  void _applyFilter(SelectedFilter filter) {
+    setState(() => _selectedFilter = filter);
+
+    // The dates of the picked range; none while no range is picked.
+    final dates = DateFilterParams.customRangeOf(filter) ??
+        FilterDateRange.forPreset(filter.selectedDateFilterKey);
 
     _bloc
       ..add(ApplyDocumentsFilter(
-        cityIds: _selectedIds(updated, ListType.city),
-        companyIds: _selectedIds(updated, ListType.company),
-        cafeteriaIds: _selectedIds(updated, ListType.cafe),
-        vendorIds: _selectedIds(updated, ListType.vendor),
-        startDate: dateOption?.startDate ?? '',
-        endDate: dateOption?.endDate ?? '',
+        cityIds: _selectedIds(filter, ListType.city),
+        companyIds: _selectedIds(filter, ListType.company),
+        cafeteriaIds: _selectedIds(filter, ListType.cafe),
+        vendorIds: _selectedIds(filter, ListType.vendor),
+        startDate: dates?.startDateApi ?? '',
+        endDate: dates?.endDateApi ?? '',
       ))
       ..add(LoadDocumentsSummary(
-        params: DocumentsSummaryRequestParams.fromFilter(updated),
+        params: DocumentsSummaryRequestParams.fromFilter(filter),
       ));
   }
 

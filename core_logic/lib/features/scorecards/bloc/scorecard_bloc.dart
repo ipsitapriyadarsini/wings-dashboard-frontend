@@ -23,7 +23,7 @@ class ScorecardBloc extends Bloc<ScorecardEvent, ScorecardState> {
             scope: event.scope,
           )
         : await ScorecardApi.fetchCafeterias(
-            dateFilter: event.dateFilter,
+            date: event.date,
             page: event.page,
             limit: event.limit,
             scope: event.scope,

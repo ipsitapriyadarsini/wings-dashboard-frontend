@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../utility/hb_router.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/widgets/filter_header.dart';
@@ -26,21 +27,24 @@ class MobileDashboardView extends StatefulWidget {
   final ScorecardSummary scorecardSummary;
   final OperationsSummary operationsSummary;
 
-  /// API key of the top-bar date range; null until the user picks one.
-  final String? dateFilter;
+  /// The top-bar date range; empty until the user picks one.
+  final DateFilterParams date;
 
   final String dateLabel;
   final SelectedFilter selectedFilter;
 
+  /// Called with the date chip's context, to open the date ranges under it.
+  final void Function(BuildContext chipContext) onPickDate;
   final void Function(ListType? initialType) onOpenFilter;
 
   const MobileDashboardView({
     super.key,
     required this.scorecardSummary,
     required this.operationsSummary,
-    required this.dateFilter,
+    required this.date,
     required this.dateLabel,
     required this.selectedFilter,
+    required this.onPickDate,
     required this.onOpenFilter,
   });
 
@@ -84,7 +88,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
   /// [page] is 0-based; the API's pages start at 1.
   Future<PageResult<InsightItem>?> _fetchInsights(int page) async {
     final result = await InsightsApi.fetch(
-      dateFilter: widget.dateFilter,
+      date: widget.date,
       gap: _selectedType,
       page: page + 1,
       limit: _pageSize,
@@ -157,6 +161,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
         FilterHeader(
           scrollable: true,
           dateLabel: widget.dateLabel,
+          onPickDate: widget.onPickDate,
           onOpenFilter: widget.onOpenFilter,
           padding: EdgeInsets.fromLTRB(
             Dimens.dimen_16,

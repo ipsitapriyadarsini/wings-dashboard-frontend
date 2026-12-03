@@ -1,3 +1,4 @@
+import '../../filters/model/date_filter_params.dart';
 import '../api/scorecard_api.dart';
 
 sealed class ScorecardEvent {
@@ -13,7 +14,7 @@ class LoadScorecards extends ScorecardEvent {
   final int limit;
 
   /// Applies to the cafeteria scorecards only.
-  final String dateFilter;
+  final DateFilterParams date;
 
   final ScorecardScope scope;
 
@@ -21,7 +22,7 @@ class LoadScorecards extends ScorecardEvent {
     required this.siteManagers,
     required this.page,
     required this.limit,
-    required this.dateFilter,
+    required this.date,
     this.scope = const ScorecardScope(),
   });
 }

@@ -2,6 +2,7 @@ import 'package:core_flutter/core/network/enum/request_method.dart';
 import 'package:core_flutter/core/network/network_manager.dart';
 
 import '../../../url_constants/url_constants.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/utils/selected_filter_ids.dart';
 import '../model/feedback_distribution.dart';
@@ -10,9 +11,8 @@ import '../model/rating_insights.dart';
 /// The filters every rating API takes: the top-bar date range and the picked
 /// cities, companies and cafeterias.
 class RatingFilters {
-  /// A top-bar range key, e.g. `last_month`. Null leaves it to the API, which
-  /// uses yesterday.
-  final String? dateFilter;
+  /// The top-bar date range. Without one the API uses yesterday.
+  final DateFilterParams date;
 
   /// Empty means no restriction.
   final List<String> cityIds;
@@ -20,7 +20,7 @@ class RatingFilters {
   final List<String> locationIds;
 
   const RatingFilters({
-    this.dateFilter,
+    this.date = const DateFilterParams(),
     this.cityIds = const [],
     this.companyIds = const [],
     this.locationIds = const [],
@@ -28,7 +28,7 @@ class RatingFilters {
 
   factory RatingFilters.fromFilter(SelectedFilter filter) {
     return RatingFilters(
-      dateFilter: filter.selectedDateFilterKey,
+      date: DateFilterParams.fromFilter(filter),
       cityIds: filter.cityIds,
       companyIds: filter.companyIds,
       locationIds: filter.locationIds,
@@ -36,7 +36,7 @@ class RatingFilters {
   }
 
   Map<String, dynamic> toJson() => {
-        if (dateFilter != null) 'date_filter': dateFilter,
+        ...date.toJson(),
         if (cityIds.isNotEmpty) 'city_id': cityIds,
         if (companyIds.isNotEmpty) 'company_id': companyIds,
         if (locationIds.isNotEmpty) 'location_id': locationIds,

@@ -7,6 +7,7 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
+import '../../filters/model/date_filter_params.dart';
 import '../../utils/feature_images.dart';
 import '../api/insights_api.dart';
 import '../model/insight_item.dart';
@@ -21,10 +22,10 @@ import 'titled_panel.dart';
 /// cafeterias that need attention. Picking a chip filters the list, which is
 /// shown a page at a time. Each chip and page is fetched from the insights API.
 class InsightsSection extends StatefulWidget {
-  /// API key of the top-bar date range; null until the user picks one.
-  final String? dateFilter;
+  /// The top-bar date range; empty until the user picks one.
+  final DateFilterParams date;
 
-  const InsightsSection({super.key, required this.dateFilter});
+  const InsightsSection({super.key, required this.date});
 
   @override
   State<InsightsSection> createState() => _InsightsSectionState();
@@ -68,7 +69,7 @@ class _InsightsSectionState extends State<InsightsSection> {
       _failed = false;
     });
     final InsightsPage? result = await InsightsApi.fetch(
-      dateFilter: widget.dateFilter,
+      date: widget.date,
       gap: _selectedType,
       page: _page,
       limit: _pageSize,

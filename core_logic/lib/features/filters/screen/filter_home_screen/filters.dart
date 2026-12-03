@@ -23,7 +23,6 @@ import '../../bloc/filter_bloc.dart';
 import '../../bloc/filter_event.dart';
 import '../../bloc/filter_state.dart';
 import '../../utils/filter_list_type_availability.dart';
-import '../date_range_filter/date_range_radio_list.dart';
 import '../multi_selection_filter/model/list_data_types.dart';
 import '../multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../multi_selection_filter/search_bar_with_list.dart';
@@ -103,11 +102,6 @@ class _FilterState extends BaseState<Filter> {
   void _syncFilterDataEnabledFlags() {
     final response = selectedFilter.responseObject;
     for (final data in widget.filterData) {
-      if (data.filterType == FilterType.dateRangePicker) {
-        data.isEnabled = response is CafeteriaFiltersResponse &&
-            response.dateFilters.presetOptions.isNotEmpty;
-        continue;
-      }
       if (data.filterType != FilterType.checkboxList) {
         data.isEnabled = true;
         continue;
@@ -161,7 +155,6 @@ class _FilterState extends BaseState<Filter> {
     filterBloc.add(GetCafeteriaFilters(
       startDate: widget.dateRange.startDateApi,
       endDate: widget.dateRange.endDateApi,
-      scoreDates: widget.screen == Screen.scorecards,
     ));
   }
 
@@ -318,16 +311,6 @@ class _FilterState extends BaseState<Filter> {
 
     mapping = filterMapping;
     result = getListsPopulated();
-
-    final dateFilters = filterResponse.dateFilters;
-    if (dateFilters.optionForKey(selectedFilter.selectedDateFilterKey) ==
-        null) {
-      selectedFilter.selectedDateFilterKey =
-          dateFilters.optionForKey(dateFilters.defaultKey)?.key ??
-              (dateFilters.presetOptions.isNotEmpty
-                  ? dateFilters.presetOptions.first.key
-                  : null);
-    }
 
     _recomputeOccasionAndEmployeeTypeVisibility(
       seedAllSelected: !selectedFilter.filterUpdatedByUser,
@@ -665,20 +648,8 @@ class _FilterState extends BaseState<Filter> {
           selectedFilter: selectedFilter,
           filterData: widget.filterData,
         );
+      // Dates are picked from the date chip's menu, not in this filter.
       case FilterType.dateRangePicker:
-        final response = selectedFilter.responseObject;
-        if (response is! CafeteriaFiltersResponse) {
-          return Container();
-        }
-        return DateRangeRadioList(
-          options: response.dateFilters.presetOptions,
-          selectedKey: selectedFilter.selectedDateFilterKey,
-          onSelected: (option) {
-            setState(() {
-              selectedFilter.selectedDateFilterKey = option.key;
-            });
-          },
-        );
       case FilterType.datePicker:
         return Container();
       case FilterType.checkboxList:

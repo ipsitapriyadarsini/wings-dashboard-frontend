@@ -4,7 +4,6 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:flutter/material.dart';
 
-import '../../../model/cafeteria_filters_response.dart';
 import '../../filter_home_screen/model/enums.dart';
 import '../../filter_home_screen/model/models.dart';
 import 'selected_options_list.dart';
@@ -62,33 +61,6 @@ class _SelectedOptionUIState extends State<SelectedOptionUI> {
             ));
           }
         case FilterType.dateRangePicker:
-          final response = widget.selectedFilter.responseObject;
-          final option = response is CafeteriaFiltersResponse
-              ? response.dateFilters
-                  .optionForKey(widget.selectedFilter.selectedDateFilterKey)
-              : null;
-          if (option != null) {
-            widgets.add(Align(
-              alignment: Alignment.centerLeft,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  HBTextView(
-                    data: filterData.filterLabel,
-                    style: TextStyles.getHeadingH4Style(),
-                    textColor: HBColors.blackHigh,
-                  ),
-                  SizedBox(height: Dimens.dimen_14),
-                  HBTextView(
-                    data: '${option.label} (${option.rangeDisplay})',
-                    style: TextStyles.getBodyB3Style(),
-                    textColor: HBColors.blackMedium,
-                  ),
-                  SizedBox(height: Dimens.dimen_14),
-                ],
-              ),
-            ));
-          }
         case FilterType.datePicker:
         case FilterType.selectedFilters:
           break;

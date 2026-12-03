@@ -2,6 +2,7 @@ import 'package:core_flutter/core/network/enum/request_method.dart';
 import 'package:core_flutter/core/network/network_manager.dart';
 
 import '../../../url_constants/url_constants.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../model/scorecard.dart';
 
 /// The cities, companies and cafeterias picked in the filter. An empty list
@@ -29,16 +30,16 @@ class ScorecardScope {
 class ScorecardApi {
   const ScorecardApi._();
 
-  /// [dateFilter] is one of the score card's own ranges (whole weeks and
-  /// months), not a top-bar range.
+  /// [date] is one of the score card's own ranges, or a custom range of
+  /// whole weeks or whole months; not a top-bar range.
   static Future<ScorecardPage?> fetchCafeterias({
-    required String dateFilter,
+    required DateFilterParams date,
     required int page,
     required int limit,
     ScorecardScope scope = const ScorecardScope(),
   }) =>
       _post(URLConstants.wingsCafeScorecards, {
-        'date_filter': dateFilter,
+        ...date.toJson(),
         'page': page,
         'limit': limit,
         'sort': 'desc',

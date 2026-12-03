@@ -16,11 +16,13 @@ import '../../../base_widget/page_title.dart';
 import '../../../base_widget/pill_tabs.dart';
 import '../../../utility/hb_router.dart';
 import '../../dashboard/widgets/table_pagination.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/model/filter_date_range.dart';
 import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/date_range_menu.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/utils/selected_filter_ids.dart';
@@ -77,11 +79,19 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
     super.dispose();
   }
 
+  /// The picked score range, or the default one while none is picked.
+  DateFilterParams get _date {
+    final picked = DateFilterParams.fromFilter(_selectedFilter);
+    return picked.dateFilter == null
+        ? const DateFilterParams(dateFilter: _defaultDateFilter)
+        : picked;
+  }
+
   void _load() => _bloc.add(LoadScorecards(
         siteManagers: _smTab,
         page: _page,
         limit: _pageSize,
-        dateFilter: _selectedFilter.selectedDateFilterKey ?? _defaultDateFilter,
+        date: _date,
         scope: ScorecardScope(
           cityIds: _selectedFilter.cityIds,
           companyIds: _selectedFilter.companyIds,
@@ -117,9 +127,11 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
             ),
           FilterHeader(
             scrollable: !isWeb,
-            dateLabel: _selectedFilter.selectedDateFilterKey == null
-                ? strings.getText(key: 'last_week')
-                : FilterLauncher.dateRangeLabel(_selectedFilter),
+            dateLabel: DateRangeMenu.label(
+              _selectedFilter,
+              defaultRange: _defaultDateFilter,
+            ),
+            onPickDate: _pickDate,
             onOpenFilter: _openFilter,
             selectedFilter: _selectedFilter,
             padding: isWeb
@@ -241,19 +253,33 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
   Future<void> _openFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
-      filters: FilterPresets.dateAndLocation(),
+      filters: FilterPresets.location(),
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.scorecards,
       dateRange: _dateRange,
       initialType: initialType,
     );
-    if (updated != null && mounted) {
-      setState(() {
-        _selectedFilter = updated;
-        _page = 1;
-      });
-      _load();
-    }
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Opens the menu of the score card's date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(
+      chipContext,
+      _selectedFilter,
+      ranges: DateRangeMenu.scoreRanges,
+      wholeWeeks: true,
+    );
+    if (updated != null && mounted) _applyFilter(updated);
+  }
+
+  /// Shows [filter] in the chips and loads the first page for it.
+  void _applyFilter(SelectedFilter filter) {
+    setState(() {
+      _selectedFilter = filter;
+      _page = 1;
+    });
+    _load();
   }
 
   /// No rows: the API's own reason when it sends one, else "No data available".

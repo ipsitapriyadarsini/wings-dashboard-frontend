@@ -3,6 +3,7 @@ import 'package:core_flutter/core/localization/hb_localization_delegate.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart' as dimen;
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'features/utils/platform_specific_import/platform_admin_session.dart';
 import 'features/utils/platform_specific_import/platform_url_strategy.dart';
@@ -49,6 +50,11 @@ class CoreLogicApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Wings Dashboard',
       localizationsDelegates: [
+        // Flutter's own texts and date formats; without them the date range
+        // calendar cannot name its months.
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
         HBLocalizationDelegate(throughCustomModule: true),
       ],
       supportedLocales: HBLocales.locales,

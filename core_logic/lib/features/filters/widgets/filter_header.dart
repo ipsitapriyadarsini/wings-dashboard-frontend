@@ -12,6 +12,13 @@ import 'filter_header_chip.dart';
 /// variant: smaller chips in one horizontally scrolling row.
 class FilterHeader extends StatelessWidget {
   final String dateLabel;
+
+  /// Called with the date chip's own context when it is tapped, so the menu
+  /// of date ranges can open under it.
+  final void Function(BuildContext chipContext)? onPickDate;
+
+  /// Called when one of the other chips is tapped, with the list to open the
+  /// filter on.
   final void Function(ListType? initialType)? onOpenFilter;
   final bool scrollable;
 
@@ -27,6 +34,7 @@ class FilterHeader extends StatelessWidget {
   const FilterHeader({
     super.key,
     required this.dateLabel,
+    this.onPickDate,
     this.onOpenFilter,
     this.scrollable = false,
     this.showVendor = false,
@@ -34,7 +42,7 @@ class FilterHeader extends StatelessWidget {
     this.selectedFilter,
   });
 
-  VoidCallback? _tap(ListType? type) =>
+  VoidCallback? _tap(ListType type) =>
       onOpenFilter == null ? null : () => onOpenFilter!(type);
 
   /// How many options of [type] are picked, or "All".
@@ -55,23 +63,25 @@ class FilterHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
 
-    FilterHeaderChip chip(String iconPath, String label, ListType? type) =>
+    FilterHeaderChip listChip(String iconPath, String nameKey, ListType type) =>
         FilterHeaderChip(
           iconPath: iconPath,
-          label: label,
+          label:
+              '${strings.getText(key: nameKey)} (${_countLabel(strings, type)})',
           onTap: _tap(type),
           compact: scrollable,
         );
 
-    FilterHeaderChip listChip(String iconPath, String nameKey, ListType type) =>
-        chip(
-          iconPath,
-          '${strings.getText(key: nameKey)} (${_countLabel(strings, type)})',
-          type,
-        );
-
-    final chips = [
-      chip(FeatureImages.attendanceActive, dateLabel, null),
+    final chips = <Widget>[
+      // A Builder, so the menu is placed under this chip and not the row.
+      Builder(
+        builder: (chipContext) => FilterHeaderChip(
+          iconPath: FeatureImages.attendanceActive,
+          label: dateLabel,
+          onTap: onPickDate == null ? null : () => onPickDate!(chipContext),
+          compact: scrollable,
+        ),
+      ),
       listChip(FeatureImages.location, 'city', ListType.city),
       listChip(FeatureImages.company, 'company', ListType.company),
       listChip(FeatureImages.cafeteria, 'cafeteria', ListType.cafe),

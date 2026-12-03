@@ -16,6 +16,7 @@ import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
+import '../../filters/utils/date_range_menu.dart';
 import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
@@ -135,8 +136,9 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         FilterHeader(
           scrollable: !isWeb,
           showVendor: true,
-          dateLabel: FilterLauncher.dateRangeLabel(_selectedFilter),
+          dateLabel: DateRangeMenu.label(_selectedFilter),
           selectedFilter: _selectedFilter,
+          onPickDate: _pickDate,
           onOpenFilter: _openFilter,
           padding: isWeb
               ? EdgeInsets.only(
@@ -327,12 +329,21 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   Future<void> _openFilter([ListType? initialType]) async {
     final updated = await FilterLauncher.open(
       context,
-      filters: FilterPresets.dateLocationAndVendor(),
+      filters: FilterPresets.locationAndVendor(),
       selectedFilter: _selectedFilter,
       screen: filter_enums.Screen.checklist,
       dateRange: _dateRange,
       initialType: initialType,
     );
+    if (updated != null && mounted) {
+      setState(() => _selectedFilter = updated);
+      _load();
+    }
+  }
+
+  /// Opens the menu of date ranges under the date chip.
+  Future<void> _pickDate(BuildContext chipContext) async {
+    final updated = await DateRangeMenu.pick(chipContext, _selectedFilter);
     if (updated != null && mounted) {
       setState(() => _selectedFilter = updated);
       _load();

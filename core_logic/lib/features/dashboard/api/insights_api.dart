@@ -4,15 +4,16 @@ import 'package:core_flutter/core/network/enum/request_method.dart';
 import 'package:core_flutter/core/network/network_manager.dart';
 
 import '../../../url_constants/url_constants.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../model/insight_item.dart';
 import '../model/insights_page.dart';
 
 class InsightsApi {
   const InsightsApi._();
 
-  /// Without a [dateFilter] the API uses the top bar's default, yesterday.
+  /// Without a range in [date] the API uses the top bar's default, yesterday.
   static Future<InsightsPage?> fetch({
-    String? dateFilter,
+    DateFilterParams date = const DateFilterParams(),
     InsightType? gap,
     required int page,
     required int limit,
@@ -21,7 +22,7 @@ class InsightsApi {
       URLConstants.wingsInsights,
       RequestMethod.post,
       data: <String, dynamic>{
-        if (dateFilter != null) 'date_filter': dateFilter,
+        ...date.toJson(),
         if (gap != null) 'gap': gap.apiKey,
         'page': page,
         'limit': limit,

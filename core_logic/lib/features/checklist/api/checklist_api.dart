@@ -2,6 +2,7 @@ import 'package:core_flutter/core/network/enum/request_method.dart';
 import 'package:core_flutter/core/network/network_manager.dart';
 
 import '../../../url_constants/url_constants.dart';
+import '../../filters/model/date_filter_params.dart';
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/utils/selected_filter_ids.dart';
 import '../model/bucket_compliance.dart';
@@ -12,9 +13,8 @@ import '../model/worst_question.dart';
 /// The filters every checklist API takes: the top-bar date range and the
 /// picked cities, companies, cafeterias and vendors.
 class ChecklistFilters {
-  /// A top-bar range key, e.g. `last_month`. Null leaves it to the API, which
-  /// uses yesterday.
-  final String? dateFilter;
+  /// The top-bar date range. Without one the API uses yesterday.
+  final DateFilterParams date;
 
   /// Empty means no restriction.
   final List<String> cityIds;
@@ -23,7 +23,7 @@ class ChecklistFilters {
   final List<String> vendorIds;
 
   const ChecklistFilters({
-    this.dateFilter,
+    this.date = const DateFilterParams(),
     this.cityIds = const [],
     this.companyIds = const [],
     this.locationIds = const [],
@@ -32,7 +32,7 @@ class ChecklistFilters {
 
   factory ChecklistFilters.fromFilter(SelectedFilter filter) {
     return ChecklistFilters(
-      dateFilter: filter.selectedDateFilterKey,
+      date: DateFilterParams.fromFilter(filter),
       cityIds: filter.cityIds,
       companyIds: filter.companyIds,
       locationIds: filter.locationIds,
@@ -41,7 +41,7 @@ class ChecklistFilters {
   }
 
   Map<String, dynamic> toJson() => {
-        if (dateFilter != null) 'date_filter': dateFilter,
+        ...date.toJson(),
         if (cityIds.isNotEmpty) 'city_id': cityIds,
         if (companyIds.isNotEmpty) 'company_id': companyIds,
         if (locationIds.isNotEmpty) 'location_id': locationIds,

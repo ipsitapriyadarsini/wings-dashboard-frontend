@@ -14,13 +14,6 @@ class FilterPresets {
         optionWidgetState: OptionWidgetState.unselected,
       );
 
-  static FilterData dateRange() => FilterData(
-        filterLabel: _text('date_range'),
-        filterType: FilterType.dateRangePicker,
-        optionType: OptionType.radioBtn,
-        optionWidgetState: OptionWidgetState.unselected,
-      );
-
   static FilterData cities() => _checkboxList('cities', ListType.city);
 
   static FilterData companies() => _checkboxList('companies', ListType.company);
@@ -29,18 +22,18 @@ class FilterPresets {
 
   static FilterData vendors() => _checkboxList('vendors', ListType.vendor);
 
-  /// Selected filters, date range, cities, companies and cafeterias.
-  static List<FilterData> dateAndLocation() => [
+  /// Selected filters, cities, companies and cafeterias. The date range is
+  /// not among them: it is picked from the date chip's own menu.
+  static List<FilterData> location() => [
         selectedFilters(),
-        dateRange(),
         cities(),
         companies(),
         cafeterias(),
       ];
 
-  /// [dateAndLocation] plus vendors.
-  static List<FilterData> dateLocationAndVendor() => [
-        ...dateAndLocation(),
+  /// [location] plus vendors.
+  static List<FilterData> locationAndVendor() => [
+        ...location(),
         vendors(),
       ];
 
