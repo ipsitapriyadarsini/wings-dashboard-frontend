@@ -12,7 +12,7 @@ import 'package:core_logic/features/documents/model/document_response.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:core_logic/features/documents/repository/document_repository.dart';
 
-class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
+class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState> {
   final DocumentsRepository repository;
   Timer? _searchDebounce;
 
@@ -23,7 +23,8 @@ class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
     on<ChangeDocumentsPage>(_onChangePage, transformer: restartable());
     on<ChangeDocumentsPageSize>(_onChangePageSize, transformer: restartable());
     on<ApplyDocumentsFilter>(_onApplyFilter, transformer: restartable());
-    on<LoadNextDocumentsPageMobile>(_onLoadNextPageMobile,transformer: restartable());
+    on<LoadNextDocumentsPageMobile>(_onLoadNextPageMobile,
+        transformer: restartable());
     on<LoadDocumentsSummary>(_onLoadSummary, transformer: restartable());
   }
 
@@ -33,15 +34,21 @@ class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
   ) async {
     // The tiles show dashes while the counts for the new filters load, and
     // stay that way when the request fails.
-    emit(state.copyWith(summary: DocumentsSummary.empty));
+    emit(state.copyWith(
+      summary: DocumentsSummary.empty,
+      clearSummaryFailure: true,
+    ));
 
     final result = await repository.getSummary(event.params);
     result.fold(
-      (_) {},
+      (failure) => emit(state.copyWith(summaryFailure: failure)),
       (response) {
         final data = response.response.data;
         if (data is Map<String, dynamic>) {
-          emit(state.copyWith(summary: DocumentsSummary.fromJson(data)));
+          emit(state.copyWith(
+            summary: DocumentsSummary.fromJson(data),
+            clearSummaryFailure: true,
+          ));
         }
       },
     );
@@ -174,7 +181,8 @@ class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
     bool fullScreen = false,
   }) {
     return state.copyWith(
-      status: fullScreen ? DocumentsStatus.loading : DocumentsStatus.tableLoading,
+      status:
+          fullScreen ? DocumentsStatus.loading : DocumentsStatus.tableLoading,
       params: params,
       category: category,
       searchQuery: searchQuery,
@@ -222,5 +230,4 @@ class DocumentsBloc extends Bloc< DocumentsEvent, DocumentsState> {
       },
     );
   }
-
 }

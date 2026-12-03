@@ -15,6 +15,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:core_logic/features/attendance/shared/widgets/summary_cards.dart';
 import 'package:core_logic/features/dashboard/utils/score_format.dart';
+import 'package:core_logic/features/dashboard/bloc/metrics_tiles_bloc.dart';
+import 'package:core_logic/features/dashboard/bloc/metrics_tiles_event.dart';
+import 'package:core_logic/features/dashboard/widgets/metrics_tiles_display.dart';
 import 'package:core_logic/features/dashboard/widgets/titled_panel.dart';
 import 'package:core_logic/features/documents/bloc/document_bloc.dart';
 import 'package:core_logic/features/documents/bloc/document_event.dart';
@@ -24,7 +27,6 @@ import 'package:core_logic/features/documents/model/document_entry.dart';
 import 'package:core_logic/features/documents/model/documents_summary.dart';
 import 'package:core_logic/features/documents/repository/document_repository.dart';
 import 'package:core_logic/features/documents/shared/widget/paginated_table_widget.dart';
-import 'package:core_logic/features/documents/widget/document_error_tile.dart';
 import 'package:core_logic/features/documents/widget/document_mobile_card_config.dart';
 import 'package:core_logic/features/documents/widget/document_table_columns.dart';
 import 'package:core_logic/features/filters/model/date_filter_params.dart';
@@ -54,6 +56,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   static const double _minTableWidth = 900;
 
   late final DocumentsBloc _bloc;
+  late final MetricsTilesBloc _metricsTilesBloc;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _tabsScrollController = ScrollController();
   final ScrollController _mobileScrollController = ScrollController();
@@ -83,6 +86,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _bloc = DocumentsBloc(repository: DocumentsRepository())
       ..add(LoadDocuments(fullScreen: true))
       ..add(LoadDocumentsSummary());
+    _metricsTilesBloc = MetricsTilesBloc()
+      ..add(
+        GetMetricsTiles(date: DateFilterParams.fromFilter(_selectedFilter)),
+      );
   }
 
   @override
@@ -91,6 +98,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _tabsScrollController.dispose();
     _mobileScrollController.dispose();
     _bloc.close();
+    _metricsTilesBloc.close();
     super.dispose();
   }
 
@@ -162,18 +170,16 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SummaryCardsWidget(items: _summaryItems(state.summary)),
+          _buildSummary(state, compact: false),
           SizedBox(height: Dimens.dimen_56),
           _sectionTitle(compact: false),
           SizedBox(height: Dimens.dimen_16),
           _tabsAndSearch(state, isWeb: true),
           SizedBox(height: Dimens.dimen_16),
           if (state.status == DocumentsStatus.error)
-            DocumentsErrorTile(
-              message:
-                  inject<StringManager>().getText(key: 'unable_to_fetch_data'),
+            _buildMetricsFallback(
+              compact: false,
               onRetry: () => _bloc.add(RetryDocuments()),
-              isWeb: true,
             )
           else
             _buildTable(state, isWeb: true),
@@ -196,10 +202,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SummaryCardsWidget(
-              items: _summaryItems(state.summary),
-              compact: true,
-            ),
+            _buildSummary(state, compact: true),
             SizedBox(height: Dimens.dimen_36),
             _sectionTitle(compact: true),
             SizedBox(height: Dimens.dimen_8),
@@ -216,11 +219,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         _mobileTableHeader(state),
                         Padding(
                           padding: EdgeInsets.all(Dimens.dimen_16),
-                          child: DocumentsErrorTile(
-                            message: inject<StringManager>()
-                                .getText(key: 'unable_to_fetch_data'),
+                          child: _buildMetricsFallback(
+                            compact: true,
                             onRetry: () => _bloc.add(RetryDocuments()),
-                            isWeb: false,
                           ),
                         ),
                       ],
@@ -316,6 +317,40 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       item('expired', 'Expired Documents', summary.expired),
       item('expiring_soon', 'Expiring in <30 days', summary.expiringSoon),
     ];
+  }
+
+  Widget _buildSummary(DocumentsState state, {required bool compact}) {
+    if (state.summaryFailure != null) {
+      final retry = () => _bloc.add(
+            LoadDocumentsSummary(
+              params:
+                  DocumentsSummaryRequestParams.fromFilter(_selectedFilter),
+            ),
+          );
+      return _buildMetricsFallback(
+        compact: compact,
+        onRetry: retry,
+        onTileTap: retry,
+      );
+    }
+
+    return SummaryCardsWidget(
+      items: _summaryItems(state.summary),
+      compact: compact,
+    );
+  }
+
+  Widget _buildMetricsFallback({
+    required bool compact,
+    required VoidCallback onRetry,
+    VoidCallback? onTileTap,
+  }) {
+    return MetricsTilesDisplay(
+      bloc: _metricsTilesBloc,
+      compact: compact,
+      onRetry: onRetry,
+      onTileTap: onTileTap ?? onRetry,
+    );
   }
 
   void _scheduleMobileNextPageCheck(DocumentsState state) {
