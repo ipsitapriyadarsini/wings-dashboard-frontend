@@ -27,22 +27,11 @@ class ChangeDocumentsPageSize extends DocumentsEvent {
   ChangeDocumentsPageSize(this.pageSize);
 }
 
+/// Shows the table for the filters picked in the chips.
 class ApplyDocumentsFilter extends DocumentsEvent {
-  final List<int> companyIds;
-  final List<int> cityIds;
-  final List<int> vendorIds;
-  final List<int> cafeteriaIds;
-  final String startDate;
-  final String endDate;
+  final DocumentsSummaryRequestParams filters;
 
-  ApplyDocumentsFilter({
-    required this.companyIds,
-    required this.cityIds,
-    required this.vendorIds,
-    required this.cafeteriaIds,
-    required this.startDate,
-    required this.endDate,
-  });
+  ApplyDocumentsFilter(this.filters);
 }
 
 class LoadNextDocumentsPageMobile extends DocumentsEvent {}

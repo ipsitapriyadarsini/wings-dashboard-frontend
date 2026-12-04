@@ -1,22 +1,21 @@
+/// Where a page sits in a paged list.
 class PageContext {
   final int page;
   final int totalPages;
   final bool hasMorePage;
-  final int totalCount;
 
   const PageContext({
     this.page = 1,
     this.totalPages = 1,
     this.hasMorePage = false,
-    this.totalCount = 0,
   });
 
-  factory PageContext.fromJson(Map<String, dynamic> json) {
+  /// From a list API's reply: `page`, `total_pages` and `has_more_pages`.
+  factory PageContext.fromJson(Map<dynamic, dynamic> json) {
     return PageContext(
       page: _toInt(json['page']) ?? 1,
-      totalPages: _toInt(json['totalPages']) ?? 1,
-      hasMorePage: json['hasMorePage'] == true,
-      totalCount: _toInt(json['totalCount']) ?? 0,
+      totalPages: _toInt(json['total_pages']) ?? 1,
+      hasMorePage: json['has_more_pages'] == true,
     );
   }
 
@@ -24,13 +23,11 @@ class PageContext {
     int? page,
     int? totalPages,
     bool? hasMorePage,
-    int? totalCount,
   }) {
     return PageContext(
       page: page ?? this.page,
       totalPages: totalPages ?? this.totalPages,
       hasMorePage: hasMorePage ?? this.hasMorePage,
-      totalCount: totalCount ?? this.totalCount,
     );
   }
 }

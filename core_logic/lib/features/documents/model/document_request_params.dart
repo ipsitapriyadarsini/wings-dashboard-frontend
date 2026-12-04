@@ -1,56 +1,40 @@
 import 'package:equatable/equatable.dart';
 
 import 'document_category.dart';
+import 'documents_summary.dart';
 
+/// One page of the documents table: the tiles' filters plus the category tab,
+/// the search box and paging.
 class DocumentsRequestParams extends Equatable {
-  final List<int> companyIds;
-  final List<int> cityIds;
-  final List<int> vendorIds;
-  final List<int> cafeteriaIds;
-  final String startDate;
-  final String endDate;
+  /// The API takes a search only from this many characters.
+  static const int minSearchLength = 3;
+
+  /// The city, company, cafeteria and vendor picked, as the tiles send them,
+  /// so the table lists the documents the tiles count.
+  final DocumentsSummaryRequestParams filters;
   final DocumentCategory category;
-  final bool onlyActive;
   final int page;
   final int limit;
   final String searchText;
 
   const DocumentsRequestParams({
-    this.companyIds = const [],
-    this.cityIds = const [],
-    this.vendorIds = const [],
-    this.cafeteriaIds = const [],
-    this.startDate = '',
-    this.endDate = '',
+    this.filters = const DocumentsSummaryRequestParams(),
     this.category = DocumentCategory.all,
-    this.onlyActive = true,
     this.page = 1,
     this.limit = 10,
     this.searchText = '',
   });
 
   DocumentsRequestParams copyWith({
-    List<int>? companyIds,
-    List<int>? cityIds,
-    List<int>? vendorIds,
-    List<int>? cafeteriaIds,
-    String? startDate,
-    String? endDate,
+    DocumentsSummaryRequestParams? filters,
     DocumentCategory? category,
-    bool? onlyActive,
     int? page,
     int? limit,
     String? searchText,
   }) {
     return DocumentsRequestParams(
-      companyIds: companyIds ?? this.companyIds,
-      cityIds: cityIds ?? this.cityIds,
-      vendorIds: vendorIds ?? this.vendorIds,
-      cafeteriaIds: cafeteriaIds ?? this.cafeteriaIds,
-      startDate: startDate ?? this.startDate,
-      endDate: endDate ?? this.endDate,
+      filters: filters ?? this.filters,
       category: category ?? this.category,
-      onlyActive: onlyActive ?? this.onlyActive,
       page: page ?? this.page,
       limit: limit ?? this.limit,
       searchText: searchText ?? this.searchText,
@@ -58,41 +42,18 @@ class DocumentsRequestParams extends Equatable {
   }
 
   Map<String, dynamic> toJson() {
-    final data = <String, dynamic>{
-      'location_ids': cafeteriaIds,
-      'vendor_ids': vendorIds,
-      'company_ids': companyIds,
-      'only_active': onlyActive,
-      'document_type': category.apiValue,
+    final type = category.apiValue;
+    final search = searchText.trim();
+
+    return {
+      ...filters.toJson(),
+      if (type != null) 'document_type': type,
+      if (search.length >= minSearchLength) 'search_text': search,
       'page': page,
       'limit': limit,
     };
-    if (cityIds.isNotEmpty) {
-      data['city_ids'] = cityIds;
-    }
-    if (startDate.isNotEmpty && endDate.isNotEmpty) {
-      data['start_date'] = startDate;
-      data['end_date'] = endDate;
-    }
-    final trimmedSearch = searchText.trim();
-    if (trimmedSearch.isNotEmpty) {
-      data['search_text'] = trimmedSearch;
-    }
-    return data;
   }
 
   @override
-  List<Object?> get props => [
-        companyIds,
-        cityIds,
-        vendorIds,
-        cafeteriaIds,
-        startDate,
-        endDate,
-        category,
-        onlyActive,
-        page,
-        limit,
-        searchText,
-      ];
+  List<Object?> get props => [filters, category, page, limit, searchText];
 }

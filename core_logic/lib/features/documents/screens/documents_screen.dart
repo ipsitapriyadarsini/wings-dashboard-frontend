@@ -28,12 +28,10 @@ import 'package:core_logic/features/documents/repository/document_repository.dar
 import 'package:core_logic/features/documents/shared/widget/paginated_table_widget.dart';
 import 'package:core_logic/features/documents/widget/document_mobile_card_config.dart';
 import 'package:core_logic/features/documents/widget/document_table_columns.dart';
-import 'package:core_logic/features/filters/model/date_filter_params.dart';
 import 'package:core_logic/features/filters/model/filter_date_range.dart';
 import 'package:core_logic/features/filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
 import 'package:core_logic/features/filters/screen/filter_home_screen/model/models.dart';
-import 'package:core_logic/features/filters/screen/multi_selection_filter/model/list_data_types.dart';
 import 'package:core_logic/features/filters/screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import 'package:core_logic/features/filters/utils/date_range_menu.dart';
 import 'package:core_logic/features/filters/utils/filter_launcher.dart';
@@ -441,12 +439,14 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
-  /// Every category, with Incident only while the list has incidents.
+  /// Every category, with Incident only while there are incident documents.
   List<DocumentCategory> _visibleCategories(DocumentsState state) {
+    final hasIncident = state.summary.typeCounts?.hasIncident ?? false;
+
     return [
       for (final category in DocumentCategory.values)
         if (category != DocumentCategory.incident ||
-            state.typeCounts.hasIncident ||
+            hasIncident ||
             state.category == DocumentCategory.incident)
           category,
     ];
@@ -466,8 +466,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     );
   }
 
-  /// One category chip, e.g. "Food Safety (3)". [compact] is the phone chip:
-  /// smaller and outlined.
+  /// One category chip, e.g. "Food Safety (3)". The count comes with the
+  /// tiles' request, so the chip shows only its name until that has answered.
+  /// [compact] is the phone chip: smaller and outlined.
   Widget _categoryTab(
     DocumentCategory category,
     DocumentsState state, {
@@ -475,7 +476,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }) {
     final isSelected = state.category == category;
     final label = inject<StringManager>().getText(key: category.labelKey);
-    final count = state.typeCounts.countFor(category);
+    final count = state.summary.typeCounts?.countFor(category);
 
     return HbGestureDetector(
       onTap: () {
@@ -502,7 +503,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           borderRadius: BorderRadius.circular(Dimens.dimen_24),
         ),
         child: HBTextView(
-          data: '$label ($count)',
+          data: count == null ? label : '$label ($count)',
           style: compact
               ? TextStyles.getBodyB2Style()
               : TextStyles.getSubHeadingS2Style(),
@@ -536,51 +537,15 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     if (updated != null && mounted) _applyFilter(updated);
   }
 
-  /// Shows [filter] in the chips and reloads the list and the tiles for it.
+  /// Shows [filter] in the chips and reloads the table and the tiles for it,
+  /// both with the same filters.
   void _applyFilter(SelectedFilter filter) {
     setState(() => _selectedFilter = filter);
 
-    // The dates of the picked range; none while no range is picked.
-    final dates = DateFilterParams.customRangeOf(filter) ??
-        FilterDateRange.forPreset(filter.selectedDateFilterKey);
-
+    final filters = DocumentsSummaryRequestParams.fromFilter(filter);
     _bloc
-      ..add(ApplyDocumentsFilter(
-        cityIds: _selectedIds(filter, ListType.city),
-        companyIds: _selectedIds(filter, ListType.company),
-        cafeteriaIds: _selectedIds(filter, ListType.cafe),
-        vendorIds: _selectedIds(filter, ListType.vendor),
-        startDate: dates?.startDateApi ?? '',
-        endDate: dates?.endDateApi ?? '',
-      ))
-      ..add(LoadDocumentsSummary(
-        params: DocumentsSummaryRequestParams.fromFilter(filter),
-      ));
-  }
-
-  /// Ids of every option picked in the list of [type], for the document list
-  /// API. Unlike the summary API it has no "all": it lists only what it is
-  /// given ids for, so a fully picked list is sent in full.
-  List<int> _selectedIds(SelectedFilter filter, ListType type) {
-    final ids = <int>{};
-    final options = filter.optionsSelected[type] ?? const <Object, bool>{};
-    for (final entry in options.entries) {
-      if (!entry.value) continue;
-      final option = entry.key;
-      String? id;
-      if (option is CityForFilter) {
-        id = option.id;
-      } else if (option is CompanyForFilter) {
-        id = option.id;
-      } else if (option is LocationForFilter) {
-        id = option.id;
-      } else if (option is VendorForFilter) {
-        id = option.vendorId;
-      }
-      final parsedId = id == null ? null : int.tryParse(id);
-      if (parsedId != null) ids.add(parsedId);
-    }
-    return ids.toList();
+      ..add(ApplyDocumentsFilter(filters))
+      ..add(LoadDocumentsSummary(params: filters));
   }
 
   void _onDownloadTap(String? url) {

@@ -132,13 +132,13 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState> {
     if (_searchDebounce?.isActive ?? false) {
       _searchDebounce?.cancel();
     }
-    if (searchText.length >= 3) {
+    if (searchText.length >= DocumentsRequestParams.minSearchLength) {
       _searchDebounce = Timer(const Duration(milliseconds: 300), () {
         add(LoadDocuments(fullScreen: false, searchText: searchText));
       });
     } else {
       final prevCount = state.searchQuery.length;
-      if (prevCount >= 3) {
+      if (prevCount >= DocumentsRequestParams.minSearchLength) {
         add(LoadDocuments(fullScreen: false, searchText: ''));
       }
     }
@@ -150,12 +150,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState> {
   ) async {
     final updatedParams = state.params.copyWith(
       page: 1,
-      companyIds: event.companyIds,
-      cityIds: event.cityIds,
-      vendorIds: event.vendorIds,
-      cafeteriaIds: event.cafeteriaIds,
-      startDate: event.startDate,
-      endDate: event.endDate,
+      filters: event.filters,
     );
     emit(_loadingState(params: updatedParams, clearEntries: true));
     await _fetchAndEmit(emit, appendForMobile: false);
@@ -198,11 +193,10 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState> {
     );
   }
 
+  /// What the table asks for now. A search shorter than the API takes is
+  /// left out of the request by the params themselves.
   DocumentsRequestParams _requestParams() {
-    final trimmedSearch = state.searchQuery.trim();
-    return state.params.copyWith(
-      searchText: trimmedSearch.length >= 3 ? trimmedSearch : '',
-    );
+    return state.params.copyWith(searchText: state.searchQuery.trim());
   }
 
   Future<void> _fetchAndEmit(
@@ -229,8 +223,7 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState> {
           status: DocumentsStatus.success,
           currentPageEntries: response.documents,
           allPageEntries: allEntries,
-          pageContext: response.pageContext ?? state.pageContext,
-          typeCounts: response.typeCounts ?? state.typeCounts,
+          pageContext: response.pageContext,
           clearFailure: true,
         ));
       },

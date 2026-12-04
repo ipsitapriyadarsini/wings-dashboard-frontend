@@ -92,8 +92,8 @@ class URLConstants {
   static const String wingsSmScorecards = 'api/v3/wings/sm_scorecards';
   static const String attendanceSummary = 'api/v3/wings/attendance_summary';
   static const String attendanceBreakdown = 'api/v3/wings/attendance_breakdown';
-  static const String documentList = "api/v3/admin_app/list-documents";
   static const String wingsDocumentsSummary =
       'api/v3/wings/documents_summary';
+  static const String wingsDocumentsList = 'api/v3/wings/documents_list';
   static const String leaderboard = "api/v3/wings/sm_leaderboard";
 }

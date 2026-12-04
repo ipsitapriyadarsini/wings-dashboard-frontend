@@ -4,7 +4,6 @@ import 'package:equatable/equatable.dart';
 
 import '../model/document_category.dart';
 import '../model/document_entry.dart';
-import '../model/document_type_count.dart';
 import '../model/document_request_params.dart';
 import '../shared/model/page_context.dart';
 
@@ -19,7 +18,6 @@ class DocumentsState extends Equatable {
   final PageContext pageContext;
   final String searchQuery;
   final DocumentCategory category;
-  final DocumentTypeCounts typeCounts;
 
   /// The tile counts; all missing until the summary API answers.
   final DocumentsSummary summary;
@@ -35,19 +33,15 @@ class DocumentsState extends Equatable {
     this.pageContext = const PageContext(),
     this.searchQuery = '',
     this.category = DocumentCategory.all,
-    this.typeCounts = DocumentTypeCounts.empty,
     this.summary = DocumentsSummary.empty,
     this.summaryLoading = false,
     this.summaryFailure,
   });
 
+  /// Whether the table shows less than every document in the user's scope.
   bool get isFilterApplied =>
-      params.companyIds.isNotEmpty ||
-      params.cityIds.isNotEmpty ||
-      params.vendorIds.isNotEmpty ||
-      params.cafeteriaIds.isNotEmpty ||
-      params.startDate.isNotEmpty ||
-      searchQuery.trim().length > 2 ||
+      !params.filters.isEmpty ||
+      searchQuery.trim().length >= DocumentsRequestParams.minSearchLength ||
       category != DocumentCategory.all;
 
   DocumentsState copyWith({
@@ -60,7 +54,6 @@ class DocumentsState extends Equatable {
     PageContext? pageContext,
     String? searchQuery,
     DocumentCategory? category,
-    DocumentTypeCounts? typeCounts,
     DocumentsSummary? summary,
     bool? summaryLoading,
     Failure? summaryFailure,
@@ -75,7 +68,6 @@ class DocumentsState extends Equatable {
       pageContext: pageContext ?? this.pageContext,
       searchQuery: searchQuery ?? this.searchQuery,
       category: category ?? this.category,
-      typeCounts: typeCounts ?? this.typeCounts,
       summary: summary ?? this.summary,
       summaryLoading: summaryLoading ?? this.summaryLoading,
       summaryFailure:
@@ -93,7 +85,6 @@ class DocumentsState extends Equatable {
         pageContext,
         searchQuery,
         category,
-        typeCounts,
         summary,
         summaryLoading,
         summaryFailure,

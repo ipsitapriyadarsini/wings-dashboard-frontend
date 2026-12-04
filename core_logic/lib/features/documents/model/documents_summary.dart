@@ -2,10 +2,11 @@ import 'package:equatable/equatable.dart';
 
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/utils/selected_filter_ids.dart';
+import 'document_type_count.dart';
 
-/// The filters of the documents summary API. An empty list means no
-/// restriction.
-class DocumentsSummaryRequestParams {
+/// The filters of the documents APIs: the summary takes them as they are, the
+/// list adds its own to them. An empty list means no restriction.
+class DocumentsSummaryRequestParams extends Equatable {
   final List<String> cityIds;
   final List<String> companyIds;
   final List<String> locationIds;
@@ -27,6 +28,13 @@ class DocumentsSummaryRequestParams {
     );
   }
 
+  /// Whether nothing is picked, so every document in the user's scope shows.
+  bool get isEmpty =>
+      cityIds.isEmpty &&
+      companyIds.isEmpty &&
+      locationIds.isEmpty &&
+      vendorIds.isEmpty;
+
   Map<String, dynamic> toJson() {
     return {
       if (cityIds.isNotEmpty) 'city_id': cityIds,
@@ -35,6 +43,9 @@ class DocumentsSummaryRequestParams {
       if (vendorIds.isNotEmpty) 'vendor_id': vendorIds,
     };
   }
+
+  @override
+  List<Object?> get props => [cityIds, companyIds, locationIds, vendorIds];
 }
 
 /// The document counts shown in the tiles at the top of the page. A count is
@@ -47,6 +58,10 @@ class DocumentsSummary extends Equatable {
   final int? expired;
   final int? expiringSoon;
 
+  /// How many documents each category tab holds; null until the API has
+  /// answered.
+  final DocumentTypeCounts? typeCounts;
+
   /// Display names for the counts, e.g. `expired` -> "Expired Documents".
   final Map<String, String> labels;
 
@@ -55,6 +70,7 @@ class DocumentsSummary extends Equatable {
     this.compliant,
     this.expired,
     this.expiringSoon,
+    this.typeCounts,
     this.labels = const {},
   });
 
@@ -69,6 +85,7 @@ class DocumentsSummary extends Equatable {
     final data = json['data'];
     final map = data is Map ? data : const {};
     final labels = map['labels'];
+    final byType = map['by_type'];
 
     int? count(String key) {
       final value = map[key];
@@ -80,6 +97,7 @@ class DocumentsSummary extends Equatable {
       compliant: count('compliant'),
       expired: count('expired'),
       expiringSoon: count('expiring_soon'),
+      typeCounts: byType is List ? DocumentTypeCounts.fromByType(byType) : null,
       labels: {
         if (labels is Map)
           for (final entry in labels.entries) '${entry.key}': '${entry.value}',
@@ -88,5 +106,6 @@ class DocumentsSummary extends Equatable {
   }
 
   @override
-  List<Object?> get props => [total, compliant, expired, expiringSoon, labels];
+  List<Object?> get props =>
+      [total, compliant, expired, expiringSoon, typeCounts, labels];
 }

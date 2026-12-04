@@ -1,14 +1,17 @@
+import 'package:equatable/equatable.dart';
+
 import 'document_category.dart';
 
-class DocumentTypeCounts {
+/// How many documents each category tab holds.
+class DocumentTypeCounts extends Equatable {
   final int compliance;
   final int foodSafety;
   final int business;
   final int itSecurity;
   final int policies;
 
-  /// Null when the list has no incident documents; the API then leaves the
-  /// count out.
+  /// Null when there are no incident documents; the Incident tab is then
+  /// left out.
   final int? incident;
 
   const DocumentTypeCounts({
@@ -19,8 +22,6 @@ class DocumentTypeCounts {
     this.policies = 0,
     this.incident,
   });
-
-  static const DocumentTypeCounts empty = DocumentTypeCounts();
 
   bool get hasIncident => incident != null;
 
@@ -51,14 +52,27 @@ class DocumentTypeCounts {
     }
   }
 
-  factory DocumentTypeCounts.fromJson(Map<String, dynamic> json) {
+  /// From the summary API's `by_type`: one `{type, total_documents}` entry
+  /// per document type, with 0 for a type that has no document.
+  factory DocumentTypeCounts.fromByType(List<dynamic> byType) {
+    final counts = <DocumentCategory, int>{};
+    for (final entry in byType) {
+      if (entry is! Map) continue;
+      final category =
+          DocumentCategoryExtension.fromValue(entry['type']?.toString());
+      if (category == DocumentCategory.all) continue;
+      counts[category] = _toInt(entry['total_documents']) ?? 0;
+    }
+
+    final incidents = counts[DocumentCategory.incident] ?? 0;
+
     return DocumentTypeCounts(
-      compliance: _toInt(json['clra']) ?? 0,
-      foodSafety: _toInt(json['food_safety']) ?? 0,
-      business: _toInt(json['business']) ?? 0,
-      itSecurity: _toInt(json['it_security']) ?? 0,
-      policies: _toInt(json['ciso_policies']) ?? 0,
-      incident: _toInt(json['incident']),
+      compliance: counts[DocumentCategory.compliance] ?? 0,
+      foodSafety: counts[DocumentCategory.foodSafety] ?? 0,
+      business: counts[DocumentCategory.business] ?? 0,
+      itSecurity: counts[DocumentCategory.itSecurity] ?? 0,
+      policies: counts[DocumentCategory.policies] ?? 0,
+      incident: incidents > 0 ? incidents : null,
     );
   }
 
@@ -67,4 +81,8 @@ class DocumentTypeCounts {
     if (value is String) return int.tryParse(value);
     return null;
   }
+
+  @override
+  List<Object?> get props =>
+      [compliance, foodSafety, business, itSecurity, policies, incident];
 }

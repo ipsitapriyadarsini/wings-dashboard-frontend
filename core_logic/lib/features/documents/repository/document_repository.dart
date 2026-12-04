@@ -1,4 +1,3 @@
-
 import 'package:core_logic/features/documents/model/document_request_params.dart';
 import 'package:core_logic/features/documents/model/documents_summary.dart';
 import 'package:dartz/dartz.dart';
@@ -9,11 +8,12 @@ import 'package:core_flutter/core/network/network_manager.dart';
 import 'package:core_logic/url_constants/url_constants.dart';
 
 class DocumentsRepository {
+  /// One page of the documents the tiles count.
   Future<Either<Failure, NetworkResponse>> getDocuments(
     DocumentsRequestParams params,
   ) async {
     return NetworkManager.getInstance().request(
-      URLConstants.documentList,
+      URLConstants.wingsDocumentsList,
       RequestMethod.post,
       data: params.toJson(),
     );
