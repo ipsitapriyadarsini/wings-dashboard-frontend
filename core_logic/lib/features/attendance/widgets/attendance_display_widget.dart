@@ -1,4 +1,3 @@
-import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
@@ -15,7 +14,9 @@ import '../bloc/attendance_state.dart';
 import '../model/attendance_breakdown_model.dart';
 import '../model/attendance_breakdown_request_params.dart';
 import '../model/attendance_summary_request_params.dart';
+import 'attendance_card_shimmer.dart';
 import 'attendance_card_widget.dart';
+import 'attendance_table_shimmer.dart';
 import 'attendance_table_widget.dart';
 
 /// The attendance tables, one under another: cafeterias, site managers and
@@ -57,32 +58,37 @@ class AttendanceDisplayWidget extends StatelessWidget {
     );
     if (allRankingsFailed) return _buildMetricsTiles(context);
 
-    // A table the API refused is left out, e.g. the area manager table for an
-    // area manager.
-    final rankings = [
-      for (final groupBy in AttendanceBreakdownRequestParams.groupByOptions)
-        if (state.rankings[groupBy] != null) state.rankings[groupBy]!,
-    ];
-
-    if (rankings.isEmpty) {
-      if (state.rankingLoadingGroups.isEmpty) return const SizedBox.shrink();
-      return Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: ProgressLoader.getFullScreenLoader(),
-      );
+    final groups = <Widget>[];
+    for (final groupBy in AttendanceBreakdownRequestParams.groupByOptions) {
+      if (state.rankingLoadingGroups.contains(groupBy)) {
+        groups.add(_buildLoadingGroup(groupBy));
+      } else {
+        final ranking = state.rankings[groupBy];
+        if (ranking != null) groups.add(_buildGroup(context, ranking));
+      }
     }
+    if (groups.isEmpty) return const SizedBox.shrink();
 
     final gap = SizedBox(height: compact ? Dimens.dimen_36 : Dimens.dimen_56);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final ranking in rankings) ...[
+        for (final group in groups) ...[
           gap,
-          _buildGroup(context, ranking),
+          group,
         ],
       ],
     );
+  }
+
+  Widget _buildLoadingGroup(String groupBy) {
+    final showNote = groupBy == 'area_manager';
+    final split = state.rankings[groupBy]?.split ?? true;
+
+    return compact
+        ? AttendanceCardShimmer(split: split, showNote: showNote)
+        : AttendanceTableShimmer(split: split, showNote: showNote);
   }
 
   Widget _buildMetricsTiles(BuildContext context) {
@@ -157,7 +163,6 @@ class AttendanceDisplayWidget extends StatelessWidget {
 
     void onBucketChanged(String bucket) => fetch(bucket: bucket);
 
-    // Best first; tapping the column already sorted on flips its order.
     void onSortChanged(String sortBy) {
       final flip = ranking.sortBy == sortBy && ranking.sortDir == 'desc';
       fetch(sortBy: sortBy, sortDir: flip ? 'asc' : 'desc');
