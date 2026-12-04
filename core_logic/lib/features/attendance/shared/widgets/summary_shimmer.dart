@@ -6,8 +6,6 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
-/// Shimmer for SummaryCardsWidget.
-/// Supports both web and compact layouts.
 class SummaryCardsShimmer extends StatelessWidget {
   final int itemCount;
   final bool compact;

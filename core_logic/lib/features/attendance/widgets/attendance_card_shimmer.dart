@@ -4,7 +4,6 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
-/// Shimmer for AttendanceCardMobile.
 class AttendanceCardShimmer extends StatelessWidget {
   final bool split;
   final bool showNote;
@@ -22,7 +21,6 @@ class AttendanceCardShimmer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Section title and icon.
         Align(
           alignment: Alignment.centerLeft,
           child: _buildShimmer(
@@ -38,7 +36,6 @@ class AttendanceCardShimmer extends StatelessWidget {
         ),
         SizedBox(height: Dimens.dimen_8),
 
-        // Main mobile card.
         Container(
           padding: EdgeInsets.all(Dimens.dimen_12),
           decoration: BoxDecoration(

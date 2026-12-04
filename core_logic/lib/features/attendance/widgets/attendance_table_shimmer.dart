@@ -1,10 +1,8 @@
-
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:flutter/material.dart';
 import 'package:shimmer/shimmer.dart';
 
-/// Shimmer for AttendanceTableWidget on web.
 class AttendanceTableShimmer extends StatelessWidget {
   final bool split;
   final bool showNote;
@@ -22,7 +20,6 @@ class AttendanceTableShimmer extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Section title and Top / Bottom tabs.
         _buildShimmer(
           Row(
             children: [
@@ -47,7 +44,6 @@ class AttendanceTableShimmer extends StatelessWidget {
           ),
         ),
 
-        // Optional information note.
         if (showNote) ...[
           SizedBox(height: Dimens.dimen_12),
           _buildNote(),
@@ -55,7 +51,6 @@ class AttendanceTableShimmer extends StatelessWidget {
 
         SizedBox(height: Dimens.dimen_12),
 
-        // Table frame.
         Container(
           decoration: BoxDecoration(
             color: HBColors.whitePrimary,

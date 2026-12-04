@@ -163,6 +163,7 @@ class AttendanceDisplayWidget extends StatelessWidget {
 
     void onBucketChanged(String bucket) => fetch(bucket: bucket);
 
+    // Best first; tapping the column already sorted on flips its order.
     void onSortChanged(String sortBy) {
       final flip = ranking.sortBy == sortBy && ranking.sortDir == 'desc';
       fetch(sortBy: sortBy, sortDir: flip ? 'asc' : 'desc');
