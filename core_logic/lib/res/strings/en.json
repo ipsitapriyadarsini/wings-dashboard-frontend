@@ -161,5 +161,9 @@
   "total_checklist_filled": "Total Checklist Filled",
   "view_details": "View Details",
   "hide_details": "Hide Details",
-  "sm_quality_score": "Quality Score"
+  "sm_quality_score": "Quality Score",
+  "cluster": "Cluster",
+  "name_and_cluster": "Name, Cluster",
+  "cafe_count_one": "cafe",
+  "cafe_count_many": "cafes"
 }

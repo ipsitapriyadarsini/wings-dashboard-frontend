@@ -192,10 +192,12 @@ class AttendanceDisplayWidget extends StatelessWidget {
     final strings = inject<StringManager>();
     final (titleKey, iconPath, nameKey) = _groupDetails(ranking.groupBy);
     final title = strings.getText(key: titleKey);
-    final nameHeader = strings.getText(key: nameKey);
-    final note = ranking.groupBy == 'area_manager'
-        ? strings.getText(key: 'am_message')
-        : null;
+    final isAreaManagers = ranking.groupBy == 'area_manager';
+    // On a phone the cluster sits under the name, in the same column.
+    final nameHeader = strings.getText(
+      key: isAreaManagers && compact ? 'name_and_cluster' : nameKey,
+    );
+    final note = isAreaManagers ? strings.getText(key: 'am_message') : null;
 
     if (compact) {
       return AttendanceCardMobile(
@@ -203,6 +205,7 @@ class AttendanceDisplayWidget extends StatelessWidget {
         title: title,
         iconPath: iconPath,
         nameHeader: nameHeader,
+        showCluster: isAreaManagers,
         note: note,
         onBucketChanged: onBucketChanged,
         onSortChanged: onSortChanged,
@@ -213,6 +216,7 @@ class AttendanceDisplayWidget extends StatelessWidget {
       title: title,
       iconPath: iconPath,
       nameHeader: nameHeader,
+      showCluster: isAreaManagers,
       note: note,
       onBucketChanged: onBucketChanged,
       onSortChanged: onSortChanged,

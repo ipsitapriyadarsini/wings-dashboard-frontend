@@ -19,12 +19,21 @@ import 'attendance_parts.dart';
 /// One attendance table on web: the title and the Top / Bottom switch above
 /// a framed table of up to ten rows.
 class AttendanceTableWidget extends StatelessWidget {
+  /// Widths of the name and cluster columns in the design, as their shares
+  /// of the room the two have together.
+  static const int _nameFlex = 200;
+  static const int _clusterFlex = 428;
+
   final AttendanceBreakdownModel ranking;
   final String title;
   final String iconPath;
 
   /// Heading of the name column.
   final String nameHeader;
+
+  /// Whether a Cluster column follows the name: where each area manager
+  /// works.
+  final bool showCluster;
 
   /// Shown between the title and the table, e.g. how to read the figures.
   final String? note;
@@ -39,6 +48,7 @@ class AttendanceTableWidget extends StatelessWidget {
     required this.title,
     required this.iconPath,
     required this.nameHeader,
+    this.showCluster = false,
     this.note,
     required this.onBucketChanged,
     required this.onSortChanged,
@@ -109,6 +119,9 @@ class AttendanceTableWidget extends StatelessWidget {
     return _buildCells(
       index: _text('#', style, HBColors.blackHigh),
       name: _text(nameHeader, style, HBColors.blackHigh),
+      cluster: showCluster
+          ? _text(strings.getText(key: 'cluster'), style, HBColors.blackHigh)
+          : null,
       attendance: sortable('attendance', 'attendance'),
       punctuality: sortable('punctuality', 'punctuality'),
     );
@@ -123,6 +136,14 @@ class AttendanceTableWidget extends StatelessWidget {
       index: _text('${index + 1}.', style, HBColors.blackMedium),
       name: _text(attendanceRowName(row), style, HBColors.blackMedium,
           maxLines: 2),
+      cluster: showCluster
+          ? _text(
+              attendanceRowCluster(row) ?? '—',
+              style,
+              HBColors.blackMedium,
+              maxLines: 2,
+            )
+          : null,
       attendance: _text(
         ScoreFormat.percent(row.attendancePct),
         style,
@@ -138,10 +159,13 @@ class AttendanceTableWidget extends StatelessWidget {
     );
   }
 
-  /// One table line with the four cells in their columns.
+  /// One table line with its cells in their columns. With a [cluster] cell
+  /// the name and the cluster share the room in the design's proportions, so
+  /// neither is squeezed out on a narrow window.
   Widget _buildCells({
     required Widget index,
     required Widget name,
+    Widget? cluster,
     required Widget attendance,
     required Widget punctuality,
     Color? color,
@@ -158,7 +182,13 @@ class AttendanceTableWidget extends StatelessWidget {
         children: [
           SizedBox(width: Dimens.dimen_24, child: index),
           gap,
-          Expanded(child: name),
+          if (cluster == null)
+            Expanded(child: name)
+          else ...[
+            Expanded(flex: _nameFlex, child: name),
+            gap,
+            Expanded(flex: _clusterFlex, child: cluster),
+          ],
           gap,
           SizedBox(width: Dimens.dimen_100, child: attendance),
           gap,

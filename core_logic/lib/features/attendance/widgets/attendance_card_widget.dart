@@ -24,6 +24,9 @@ class AttendanceCardMobile extends StatelessWidget {
   /// Heading of the name column.
   final String nameHeader;
 
+  /// Whether each row shows, under the name, where that area manager works.
+  final bool showCluster;
+
   /// Shown under the card, e.g. how to read the figures.
   final String? note;
   final ValueChanged<String> onBucketChanged;
@@ -37,6 +40,7 @@ class AttendanceCardMobile extends StatelessWidget {
     required this.title,
     required this.iconPath,
     required this.nameHeader,
+    this.showCluster = false,
     this.note,
     required this.onBucketChanged,
     required this.onSortChanged,
@@ -123,10 +127,23 @@ class AttendanceCardMobile extends StatelessWidget {
 
   Widget _buildRow(int index, AttendanceBreakdownRow row) {
     final style = TextStyles.getBodyB3Style();
+    final name = _text(attendanceRowName(row), style, HBColors.blackHigh);
+    final cluster = showCluster ? attendanceRowCluster(row) : null;
 
     return _buildCells(
+      // The figures stay level with the name when the cluster adds a line.
+      alignTop: true,
       index: _text('${index + 1}.', style, HBColors.blackHigh),
-      name: _text(attendanceRowName(row), style, HBColors.blackHigh),
+      name: cluster == null
+          ? name
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                name,
+                _text(cluster, TextStyles.getBodyB6Style(), HBColors.blackLow),
+              ],
+            ),
       attendance: _text(
         ScoreFormat.percent(row.attendancePct),
         style,
@@ -148,12 +165,15 @@ class AttendanceCardMobile extends StatelessWidget {
     required Widget name,
     required Widget attendance,
     required Widget punctuality,
+    bool alignTop = false,
   }) {
     final gap = SizedBox(width: Dimens.dimen_8);
 
     return Padding(
       padding: EdgeInsets.all(Dimens.dimen_4),
       child: Row(
+        crossAxisAlignment:
+            alignTop ? CrossAxisAlignment.start : CrossAxisAlignment.center,
         children: [
           SizedBox(width: Dimens.dimen_18, child: index),
           Expanded(child: name),

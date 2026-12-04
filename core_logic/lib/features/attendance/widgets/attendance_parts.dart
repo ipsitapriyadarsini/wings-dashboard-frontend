@@ -44,3 +44,20 @@ String attendanceRowName(AttendanceBreakdownRow row) {
   final name = row.name?.trim() ?? '';
   return name.isEmpty ? '—' : name;
 }
+
+/// Where the area manager of [row] works, e.g. "Hyderabad, 21 cafes": the
+/// city with most of their cafeterias and how many they have in all. Null
+/// when the API sent neither.
+String? attendanceRowCluster(AttendanceBreakdownRow row) {
+  final city = row.city?.trim() ?? '';
+  final count = row.cafeCount ?? 0;
+
+  final parts = [
+    if (city.isNotEmpty) city,
+    if (count > 0)
+      '$count ${inject<StringManager>().getText(
+        key: count == 1 ? 'cafe_count_one' : 'cafe_count_many',
+      )}',
+  ];
+  return parts.isEmpty ? null : parts.join(', ');
+}

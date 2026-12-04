@@ -1,4 +1,3 @@
-
 import 'package:equatable/equatable.dart';
 
 class AttendanceBreakdownModel extends Equatable {
@@ -83,6 +82,13 @@ class AttendanceBreakdownRow extends Equatable {
   /// Null when nobody was present to be on time or late.
   final double? punctualityPct;
 
+  /// Area manager rows only: the city with most of their cafeterias. Null
+  /// when they have no cafeteria in the user's scope.
+  final String? city;
+
+  /// Area manager rows only: how many cafeterias they have.
+  final int? cafeCount;
+
   const AttendanceBreakdownRow({
     required this.id,
     required this.name,
@@ -90,6 +96,8 @@ class AttendanceBreakdownRow extends Equatable {
     required this.presentRosters,
     required this.attendancePct,
     required this.punctualityPct,
+    this.city,
+    this.cafeCount,
   });
 
   factory AttendanceBreakdownRow.fromJson(
@@ -102,6 +110,8 @@ class AttendanceBreakdownRow extends Equatable {
       presentRosters: (json['present_rosters'] as num?)?.toInt() ?? 0,
       attendancePct: (json['attendance_pct'] as num?)?.toDouble(),
       punctualityPct: (json['punctuality_pct'] as num?)?.toDouble(),
+      city: json['city']?.toString(),
+      cafeCount: (json['cafe_count'] as num?)?.toInt(),
     );
   }
 
@@ -113,5 +123,7 @@ class AttendanceBreakdownRow extends Equatable {
         presentRosters,
         attendancePct,
         punctualityPct,
+        city,
+        cafeCount,
       ];
 }
