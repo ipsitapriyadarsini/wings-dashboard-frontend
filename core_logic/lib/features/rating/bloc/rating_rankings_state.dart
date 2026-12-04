@@ -19,6 +19,11 @@ class RankingsLoading extends RatingRankingsState {
   const RankingsLoading({super.byCafeteria, super.showTop, super.hasBottom});
 }
 
+/// The request failed; the switches keep the values it was sent with.
+class RankingsFailed extends RatingRankingsState {
+  const RankingsFailed({super.byCafeteria, super.showTop, super.hasBottom});
+}
+
 class RankingsLoaded extends RatingRankingsState {
   final List<RatingRankRow> rows;
 

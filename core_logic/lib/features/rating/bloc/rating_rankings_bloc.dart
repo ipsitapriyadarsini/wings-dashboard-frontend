@@ -44,11 +44,19 @@ class RatingRankingsBloc
         top: true,
       );
     }
+    if (ranking == null) {
+      emit(RankingsFailed(
+        byCafeteria: byCafeteria,
+        showTop: showTop,
+        hasBottom: state.hasBottom,
+      ));
+      return;
+    }
     emit(RankingsLoaded(
-      rows: ranking?.rows ?? const [],
+      rows: ranking.rows,
       byCafeteria: byCafeteria,
       showTop: showTop,
-      hasBottom: ranking?.hasBottom ?? false,
+      hasBottom: ranking.hasBottom,
     ));
   }
 }

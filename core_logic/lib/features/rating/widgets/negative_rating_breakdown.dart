@@ -6,14 +6,13 @@ import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
-import '../../checklist/widgets/section_heading.dart';
 import '../../dashboard/widgets/panel_frame.dart';
 import '../model/rating_insights.dart';
 import '../utils/rating_format.dart';
 
 /// What the negative ratings were about: one striped row per complaint, with
 /// its share as a bar, as a percentage and as a count. On web it is a framed
-/// table; [compact] is the phone card.
+/// table; [compact] is the phone card. The page draws the section's title.
 class NegativeRatingBreakdown extends StatelessWidget {
   final List<RatingIssue> issues;
   final bool compact;
@@ -53,28 +52,16 @@ class NegativeRatingBreakdown extends StatelessWidget {
       ],
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        SectionHeading(
-          title: strings.getText(key: 'negative_rating_breakdown'),
-          compact: compact,
-        ),
-        SizedBox(height: compact ? Dimens.dimen_8 : Dimens.dimen_12),
-        if (compact)
-          Container(
-            decoration: BoxDecoration(
-              color: HBColors.whitePrimary,
-              border: Border.all(color: HBColors.grayHigh),
-              borderRadius: BorderRadius.circular(Dimens.dimen_16),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: rows,
-          )
-        else
-          PanelFrame(child: rows),
-      ],
+    if (!compact) return PanelFrame(child: rows);
+
+    return Container(
+      decoration: BoxDecoration(
+        color: HBColors.whitePrimary,
+        border: Border.all(color: HBColors.grayHigh),
+        borderRadius: BorderRadius.circular(Dimens.dimen_16),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: rows,
     );
   }
 }

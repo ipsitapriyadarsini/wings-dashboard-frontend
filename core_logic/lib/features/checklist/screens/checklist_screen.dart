@@ -1,16 +1,12 @@
-import 'package:core_flutter/core/ds_widgets/button/buttonTypeEnum/hb_button_type.dart';
-import 'package:core_flutter/core/ds_widgets/button/widget/hb_button.dart';
-import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
 import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
-import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
 import 'package:core_flutter/core/localization/string_manager.dart';
 import 'package:core_flutter/core/res/colors/hb_colors.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
-import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 
+import '../../attendance/shared/widgets/summary_shimmer.dart';
 import '../../filters/model/filter_date_range.dart';
 import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
@@ -21,6 +17,9 @@ import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
+import '../../utils/section_bloc.dart';
+import '../../utils/section_view.dart';
+import '../../utils/shimmer_block.dart';
 import '../api/checklist_api.dart';
 import '../model/bucket_compliance.dart';
 import '../model/checklist_breakdown.dart';
@@ -34,6 +33,10 @@ import '../widgets/fill_distribution_card.dart';
 import '../widgets/section_heading.dart';
 import '../widgets/worst_questions_card.dart';
 
+/// The checklist page: the summary tiles, compliance by bucket, the worst
+/// questions, the fill rate breakdown and the cafeterias table. Each has its
+/// own request; the five are sent together, and a section whose request fails
+/// shows a retry in its own place while the others carry on.
 class ChecklistScreen extends StatefulWidget {
   const ChecklistScreen({super.key});
 
@@ -49,6 +52,11 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   /// Width of the breakdown card when it sits beside the distribution chart.
   static const double _breakdownCardWidth = 328;
 
+  /// Heights of the grey blocks shown while a section loads, close to the
+  /// loaded section's own so the page does not jump.
+  static const double _listPlaceholderHeight = 280;
+  static const double _breakdownPlaceholderHeight = 380;
+
   // No date range until the user picks one. The APIs then use yesterday,
   // which is also what the date chip shows.
   SelectedFilter _selectedFilter = SelectedFilter(
@@ -60,20 +68,14 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
 
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
 
-  ChecklistSummary? _summary;
-  ChecklistCompletion? _completion;
-  List<BucketCompliance> _buckets = const [];
-  List<WorstQuestion> _questions = const [];
-  bool _loading = true;
-  bool _failed = false;
-
-  /// Bumped per page load, so an answer for older filters is dropped.
-  int _requestId = 0;
+  // One bloc per API, so each section loads and fails on its own.
+  final SectionBloc<ChecklistSummary> _summary = SectionBloc();
+  final SectionBloc<ChecklistCompletion> _completion = SectionBloc();
+  final SectionBloc<List<BucketCompliance>> _buckets = SectionBloc();
+  final SectionBloc<List<WorstQuestion>> _questions = SectionBloc();
+  final SectionBloc<List<CafeteriaFillRate>> _cafeterias = SectionBloc();
 
   bool _showTopCafeterias = true;
-  List<CafeteriaFillRate> _cafeterias = const [];
-  bool _cafeteriasLoading = true;
-  int _cafeteriasRequestId = 0;
 
   @override
   void initState() {
@@ -81,49 +83,51 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     _load();
   }
 
-  ChecklistFilters get _filters => ChecklistFilters.fromFilter(_selectedFilter);
-
-  Future<void> _load() async {
-    final id = ++_requestId;
-    setState(() {
-      _loading = true;
-      _failed = false;
-    });
-    _loadCafeterias();
-
-    final filters = _filters;
-    final results = await Future.wait<Object?>([
-      ChecklistApi.fetchSummary(filters),
-      ChecklistApi.fetchCompletion(filters),
-      ChecklistApi.fetchBuckets(filters),
-      ChecklistApi.fetchWorstQuestions(filters),
-    ]);
-    if (!mounted || id != _requestId) return;
-
-    setState(() {
-      _loading = false;
-      _failed = results.contains(null);
-      _summary = results[0] as ChecklistSummary?;
-      _completion = results[1] as ChecklistCompletion?;
-      _buckets = results[2] as List<BucketCompliance>? ?? const [];
-      _questions = results[3] as List<WorstQuestion>? ?? const [];
-    });
+  @override
+  void dispose() {
+    _summary.close();
+    _completion.close();
+    _buckets.close();
+    _questions.close();
+    _cafeterias.close();
+    super.dispose();
   }
 
-  Future<void> _loadCafeterias() async {
-    final id = ++_cafeteriasRequestId;
-    setState(() => _cafeteriasLoading = true);
+  ChecklistFilters get _filters => ChecklistFilters.fromFilter(_selectedFilter);
 
-    final rows = await ChecklistApi.fetchCafeterias(
-      _filters,
-      top: _showTopCafeterias,
-    );
-    if (!mounted || id != _cafeteriasRequestId) return;
+  /// Sends all five requests together, for the filters on screen.
+  void _load() {
+    _loadSummary();
+    _loadCompletion();
+    _loadBuckets();
+    _loadQuestions();
+    _loadCafeterias();
+  }
 
-    setState(() {
-      _cafeteriasLoading = false;
-      _cafeterias = rows ?? const [];
-    });
+  void _loadSummary() {
+    final filters = _filters;
+    _summary.load(() => ChecklistApi.fetchSummary(filters));
+  }
+
+  void _loadCompletion() {
+    final filters = _filters;
+    _completion.load(() => ChecklistApi.fetchCompletion(filters));
+  }
+
+  void _loadBuckets() {
+    final filters = _filters;
+    _buckets.load(() => ChecklistApi.fetchBuckets(filters));
+  }
+
+  void _loadQuestions() {
+    final filters = _filters;
+    _questions.load(() => ChecklistApi.fetchWorstQuestions(filters));
+  }
+
+  void _loadCafeterias() {
+    final filters = _filters;
+    final top = _showTopCafeterias;
+    _cafeterias.load(() => ChecklistApi.fetchCafeterias(filters, top: top));
   }
 
   @override
@@ -163,18 +167,27 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
   }
 
   Widget _buildBody(bool isWeb) {
-    if (_loading) return Center(child: ProgressLoader.getFullScreenLoader());
-    if (_failed) return _buildError();
-
     final strings = inject<StringManager>();
     final bucketPanel = _titled(
       strings.getText(key: 'compliance_by_bucket'),
-      ComplianceByBucketCard(buckets: _buckets, compact: !isWeb),
+      SectionView<List<BucketCompliance>>(
+        bloc: _buckets,
+        onRetry: _loadBuckets,
+        placeholder: const ShimmerBlock(height: _listPlaceholderHeight),
+        builder: (buckets) =>
+            ComplianceByBucketCard(buckets: buckets, compact: !isWeb),
+      ),
       compact: !isWeb,
     );
     final questionsPanel = _titled(
       strings.getText(key: 'worst_performing_questions'),
-      WorstQuestionsCard(questions: _questions, compact: !isWeb),
+      SectionView<List<WorstQuestion>>(
+        bloc: _questions,
+        onRetry: _loadQuestions,
+        placeholder: const ShimmerBlock(height: _listPlaceholderHeight),
+        builder: (questions) =>
+            WorstQuestionsCard(questions: questions, compact: !isWeb),
+      ),
       compact: !isWeb,
     );
     final sectionGap =
@@ -195,7 +208,14 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ChecklistSummarySection(summary: _summary!, compact: !isWeb),
+          SectionView<ChecklistSummary>(
+            bloc: _summary,
+            onRetry: _loadSummary,
+            errorMinHeight: isWeb ? Dimens.dimen_120 : Dimens.dimen_200,
+            placeholder: SummaryCardsShimmer(itemCount: 4, compact: !isWeb),
+            builder: (summary) =>
+                ChecklistSummarySection(summary: summary, compact: !isWeb),
+          ),
           sectionGap,
           if (isWeb)
             Row(
@@ -223,18 +243,27 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         : ColoredBox(color: HBColors.secondaryBackground, child: scroll);
   }
 
+  /// The breakdown donut and the partial-fill chart, which share one request.
   Widget _buildFillRateBreakdown(bool isWeb) {
-    final heading = SectionHeading(
-      title: inject<StringManager>().getText(key: 'fill_rate_breakdown'),
+    return _titled(
+      inject<StringManager>().getText(key: 'fill_rate_breakdown'),
+      SectionView<ChecklistCompletion>(
+        bloc: _completion,
+        onRetry: _loadCompletion,
+        placeholder: const ShimmerBlock(height: _breakdownPlaceholderHeight),
+        builder: (completion) => _buildFillRateCards(completion, isWeb),
+      ),
       compact: !isWeb,
     );
+  }
 
+  Widget _buildFillRateCards(ChecklistCompletion completion, bool isWeb) {
     Widget breakdown({required bool compact}) => ChecklistBreakdownCard(
-          breakdown: _completion!.breakdown,
+          breakdown: completion.breakdown,
           compact: compact,
         );
     Widget distribution({required bool compact}) => FillDistributionCard(
-          ranges: _completion!.partialDistribution,
+          ranges: completion.partialDistribution,
           compact: compact,
         );
 
@@ -242,9 +271,8 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
     if (!isWeb) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          heading,
-          SizedBox(height: Dimens.dimen_8),
           breakdown(compact: true),
           SizedBox(height: Dimens.dimen_8),
           distribution(compact: true),
@@ -252,48 +280,41 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
       );
     }
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        heading,
-        SizedBox(height: Dimens.dimen_12),
-        Container(
-          padding: EdgeInsets.all(Dimens.dimen_12),
-          decoration: BoxDecoration(
-            color: HBColors.secondaryBackground,
-            border: Border.all(color: HBColors.grayHigh),
-            borderRadius: BorderRadius.circular(Dimens.dimen_24),
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              // A narrow web window stacks the cards too.
-              if (constraints.maxWidth < _sideBySideMinWidth) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    breakdown(compact: false),
-                    SizedBox(height: Dimens.dimen_16),
-                    distribution(compact: false),
-                  ],
-                );
-              }
-              return IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SizedBox(
-                      width: Dimens.getAdjustedDimen(_breakdownCardWidth),
-                      child: breakdown(compact: false),
-                    ),
-                    SizedBox(width: Dimens.dimen_16),
-                    Expanded(child: distribution(compact: false)),
-                  ],
+    return Container(
+      padding: EdgeInsets.all(Dimens.dimen_12),
+      decoration: BoxDecoration(
+        color: HBColors.secondaryBackground,
+        border: Border.all(color: HBColors.grayHigh),
+        borderRadius: BorderRadius.circular(Dimens.dimen_24),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // A narrow web window stacks the cards too.
+          if (constraints.maxWidth < _sideBySideMinWidth) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                breakdown(compact: false),
+                SizedBox(height: Dimens.dimen_16),
+                distribution(compact: false),
+              ],
+            );
+          }
+          return IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SizedBox(
+                  width: Dimens.getAdjustedDimen(_breakdownCardWidth),
+                  child: breakdown(compact: false),
                 ),
-              );
-            },
-          ),
-        ),
-      ],
+                SizedBox(width: Dimens.dimen_16),
+                Expanded(child: distribution(compact: false)),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -316,11 +337,21 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
           compact: !isWeb,
         ),
         SizedBox(height: isWeb ? Dimens.dimen_12 : Dimens.dimen_8),
-        CafeteriaFillRateTable(
-          rows: _cafeterias,
-          loading: _cafeteriasLoading,
-          compact: !isWeb,
-          header: isWeb ? null : toggle,
+        SectionView<List<CafeteriaFillRate>>(
+          bloc: _cafeterias,
+          onRetry: _loadCafeterias,
+          // The table keeps its headings and shows its own loader.
+          placeholder: CafeteriaFillRateTable(
+            rows: const [],
+            loading: true,
+            compact: !isWeb,
+            header: isWeb ? null : toggle,
+          ),
+          builder: (rows) => CafeteriaFillRateTable(
+            rows: rows,
+            compact: !isWeb,
+            header: isWeb ? null : toggle,
+          ),
         ),
       ],
     );
@@ -360,34 +391,6 @@ class _ChecklistScreenState extends State<ChecklistScreen> {
         SizedBox(height: compact ? Dimens.dimen_8 : Dimens.dimen_12),
         child,
       ],
-    );
-  }
-
-  Widget _buildError() {
-    final strings = inject<StringManager>();
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            HBTextView(
-              data: strings.getText(key: 'something_went_wrong'),
-              style: TextStyles.getHeadingH4Style(),
-              textColor: HBColors.blackHigh,
-              textAlignment: TextAlign.center,
-            ),
-            SizedBox(height: Dimens.dimen_16),
-            HBButton(
-              buttonType: ButtonType.primary,
-              buttonState: ButtonState.defaultState,
-              buttonSize: ButtonSize.half,
-              onPressed: _load,
-              label: strings.getText(key: 'retry'),
-            ),
-          ],
-        ),
-      ),
     );
   }
 }

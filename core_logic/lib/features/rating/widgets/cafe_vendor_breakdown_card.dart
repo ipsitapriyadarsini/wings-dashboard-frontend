@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import '../../../base_widget/pill_tabs.dart';
 import '../../checklist/widgets/cafeteria_fill_rate_table.dart'
     show TopBottomToggle;
+import '../../dashboard/widgets/dashboard_error_tile.dart';
 import '../model/rating_insights.dart';
 import '../utils/rating_format.dart';
 
@@ -21,6 +22,11 @@ import '../utils/rating_format.dart';
 class CafeVendorBreakdownCard extends StatefulWidget {
   final List<RatingRankRow> rows;
   final bool loading;
+
+  /// Whether the ranking's request failed. The error then takes the place of
+  /// the bars, under the switches, with a button that calls [onRetry].
+  final bool failed;
+  final VoidCallback onRetry;
   final bool byCafeteria;
   final bool showTop;
 
@@ -35,6 +41,8 @@ class CafeVendorBreakdownCard extends StatefulWidget {
     super.key,
     required this.rows,
     required this.loading,
+    required this.failed,
+    required this.onRetry,
     required this.byCafeteria,
     required this.showTop,
     required this.showTopBottom,
@@ -88,8 +96,7 @@ class _CafeVendorBreakdownCardState extends State<CafeVendorBreakdownCard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildSwitches(strings),
-                  SizedBox(
-                      height: compact ? Dimens.dimen_16 : Dimens.dimen_28),
+                  SizedBox(height: compact ? Dimens.dimen_16 : Dimens.dimen_28),
                   _buildBody(strings),
                 ],
               ),
@@ -187,6 +194,12 @@ class _CafeVendorBreakdownCardState extends State<CafeVendorBreakdownCard> {
       return SizedBox(
         height: Dimens.getAdjustedDimen(_placeholderHeight),
         child: Center(child: ProgressLoader.getFullScreenLoader()),
+      );
+    }
+    if (widget.failed) {
+      return DashboardErrorTile(
+        onRetry: widget.onRetry,
+        minHeight: Dimens.getAdjustedDimen(_placeholderHeight),
       );
     }
     if (widget.rows.isEmpty) {
