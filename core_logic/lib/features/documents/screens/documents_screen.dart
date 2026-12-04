@@ -16,9 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:core_logic/features/attendance/shared/widgets/summary_cards.dart';
 import 'package:core_logic/features/attendance/shared/widgets/summary_shimmer.dart';
 import 'package:core_logic/features/dashboard/utils/score_format.dart';
-import 'package:core_logic/features/dashboard/bloc/metrics_tiles_bloc.dart';
-import 'package:core_logic/features/dashboard/bloc/metrics_tiles_event.dart';
-import 'package:core_logic/features/dashboard/widgets/metrics_tiles_display.dart';
+import 'package:core_logic/features/dashboard/widgets/dashboard_error_tile.dart';
 import 'package:core_logic/features/dashboard/widgets/titled_panel.dart';
 import 'package:core_logic/features/documents/bloc/document_bloc.dart';
 import 'package:core_logic/features/documents/bloc/document_event.dart';
@@ -57,7 +55,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   static const double _minTableWidth = 900;
 
   late final DocumentsBloc _bloc;
-  late final MetricsTilesBloc _metricsTilesBloc;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _tabsScrollController = ScrollController();
   final ScrollController _mobileScrollController = ScrollController();
@@ -87,10 +84,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _bloc = DocumentsBloc(repository: DocumentsRepository())
       ..add(LoadDocuments(fullScreen: true))
       ..add(LoadDocumentsSummary());
-    _metricsTilesBloc = MetricsTilesBloc()
-      ..add(
-        GetMetricsTiles(date: DateFilterParams.fromFilter(_selectedFilter)),
-      );
   }
 
   @override
@@ -99,7 +92,6 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     _tabsScrollController.dispose();
     _mobileScrollController.dispose();
     _bloc.close();
-    _metricsTilesBloc.close();
     super.dispose();
   }
 
@@ -178,10 +170,7 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
           _tabsAndSearch(state, isWeb: true),
           SizedBox(height: Dimens.dimen_16),
           if (state.status == DocumentsStatus.error)
-            _buildMetricsFallback(
-              compact: false,
-              onRetry: () => _bloc.add(RetryDocuments()),
-            )
+            DashboardErrorTile(onRetry: () => _bloc.add(RetryDocuments()))
           else
             _buildTable(state, isWeb: true),
         ],
@@ -220,9 +209,9 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
                         _mobileTableHeader(state),
                         Padding(
                           padding: EdgeInsets.all(Dimens.dimen_16),
-                          child: _buildMetricsFallback(
-                            compact: true,
+                          child: DashboardErrorTile(
                             onRetry: () => _bloc.add(RetryDocuments()),
+                            minHeight: Dimens.dimen_200,
                           ),
                         ),
                       ],
@@ -320,41 +309,27 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
     ];
   }
 
+  /// The summary tiles for the state of the `documents_summary` request.
   Widget _buildSummary(DocumentsState state, {required bool compact}) {
     if (state.summaryLoading) {
       return SummaryCardsShimmer(itemCount: 4, compact: compact);
     }
 
     if (state.summaryFailure != null) {
-      final retry = () => _bloc.add(
-            LoadDocumentsSummary(
-              params:
-                  DocumentsSummaryRequestParams.fromFilter(_selectedFilter),
-            ),
-          );
-      return _buildMetricsFallback(
-        compact: compact,
-        onRetry: retry,
-        onTileTap: retry,
+      return DashboardErrorTile(
+        // Sends only the tiles' request again, for the filters on screen.
+        onRetry: () => _bloc.add(
+          LoadDocumentsSummary(
+            params: DocumentsSummaryRequestParams.fromFilter(_selectedFilter),
+          ),
+        ),
+        minHeight: compact ? Dimens.dimen_200 : Dimens.dimen_120,
       );
     }
 
     return SummaryCardsWidget(
       items: _summaryItems(state.summary),
       compact: compact,
-    );
-  }
-
-  Widget _buildMetricsFallback({
-    required bool compact,
-    required VoidCallback onRetry,
-    VoidCallback? onTileTap,
-  }) {
-    return MetricsTilesDisplay(
-      bloc: _metricsTilesBloc,
-      compact: compact,
-      onRetry: onRetry,
-      onTileTap: onTileTap ?? onRetry,
     );
   }
 
@@ -396,8 +371,8 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
       alignment: Alignment.centerLeft,
       child: SectionTitle(
         iconPath: FeatureImages.documentsActive,
-        title: inject<StringManager>()
-            .getText(key: 'documents_repository_title'),
+        title:
+            inject<StringManager>().getText(key: 'documents_repository_title'),
         compact: compact,
       ),
     );

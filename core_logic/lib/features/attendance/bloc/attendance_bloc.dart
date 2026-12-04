@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:core_flutter/core/network/failure/unknown_failure.dart';
 import 'package:core_logic/features/attendance/model/attendance_breakdown_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,7 +13,8 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
   final AttendanceSummaryRepository repository;
 
   AttendanceBloc({required this.repository}) : super(const AttendanceState()) {
-    on<FetchAttendanceSummary>(_onFetchSummary);
+    // restartable: a newer filter selection cancels the in-flight request.
+    on<FetchAttendanceSummary>(_onFetchSummary, transformer: restartable());
     on<FetchAttendanceBreakdown>(_onFetchRanking);
   }
 
@@ -52,7 +55,12 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
         } catch (e, stackTrace) {
           debugPrint('Failed to parse attendance summary: $e');
           debugPrintStack(stackTrace: stackTrace);
-          emit(state.copyWith(summaryLoading: false));
+          // A response that cannot be read counts as a failed request, so the
+          // tiles show the error with its retry.
+          emit(state.copyWith(
+            summaryLoading: false,
+            summaryFailure: const UnknownFailure(),
+          ));
         }
       },
     );
@@ -66,6 +74,7 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
     final loadingGroups = {...state.rankingLoadingGroups, groupBy};
     final failures = {...state.rankingFailures}..remove(groupBy);
     emit(state.copyWith(
+      rankings: event.reset ? ({...state.rankings}..remove(groupBy)) : null,
       rankingLoadingGroups: loadingGroups,
       rankingFailures: failures,
     ));
@@ -102,6 +111,10 @@ class AttendanceBloc extends Bloc<AttendanceEvent, AttendanceState> {
             ..remove(groupBy);
           emit(state.copyWith(
             rankingLoadingGroups: updatedLoadingGroups,
+            rankingFailures: {
+              ...state.rankingFailures,
+              groupBy: const UnknownFailure(),
+            },
           ));
         }
       },

@@ -5,7 +5,7 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../filters/model/date_filter_params.dart';
+import '../../dashboard/widgets/dashboard_error_tile.dart';
 import '../../filters/model/filter_date_range.dart';
 import '../../filters/screen/filter_home_screen/model/enums.dart'
     as filter_enums;
@@ -16,9 +16,6 @@ import '../../filters/utils/filter_launcher.dart';
 import '../../filters/utils/filter_presets.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
-import '../../dashboard/bloc/metrics_tiles_bloc.dart';
-import '../../dashboard/bloc/metrics_tiles_event.dart';
-import '../../dashboard/widgets/metrics_tiles_display.dart';
 import '../bloc/attendance_bloc.dart';
 import '../bloc/attendance_event.dart';
 import '../bloc/attendance_state.dart';
@@ -34,17 +31,9 @@ class AttendanceScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MultiBlocProvider(
-      providers: [
-        BlocProvider(
-          create: (context) {
-            return AttendanceBloc(
-              repository: AttendanceSummaryRepository(),
-            );
-          },
-        ),
-        BlocProvider(create: (_) => MetricsTilesBloc()),
-      ],
+    return BlocProvider(
+      create: (context) =>
+          AttendanceBloc(repository: AttendanceSummaryRepository()),
       child: const _AttendanceScreenContent(),
     );
   }
@@ -70,24 +59,22 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
 
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
 
+  /// The summary and the three tables each have their own request; all four
+  /// are sent together.
   @override
   void initState() {
     super.initState();
-    _loadMetricsTiles();
     _loadAttendanceSummary();
     _loadRankings();
   }
 
-  void _loadMetricsTiles() {
-    context.read<MetricsTilesBloc>().add(
-          GetMetricsTiles(date: DateFilterParams.fromFilter(_selectedFilter)),
-        );
-  }
-
-  void _loadRankings() {
+  /// Loads the top ten of every table. [reset] drops the rows on screen
+  /// first, for when the filters have changed.
+  void _loadRankings({bool reset = false}) {
     AttendanceDisplayWidget.fetchRankings(
       context.read<AttendanceBloc>(),
       AttendanceSummaryRequestParams.fromFilter(_selectedFilter),
+      reset: reset,
     );
   }
 
@@ -144,7 +131,7 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
                         Dimens.dimen_8,
                         Dimens.dimen_24,
                       ),
-                child: _buildContent(context, state, compact: !isWeb),
+                child: _buildContent(state, compact: !isWeb),
               );
               return isWeb
                   ? scroll
@@ -159,28 +146,11 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
     );
   }
 
-  Widget _buildContent(
-    BuildContext context,
-    AttendanceState state, {
-    required bool compact,
-  }) {
-    final summaryCards = state.summaryLoading
-        ? SummaryCardsShimmer(itemCount: 4, compact: compact)
-        : state.summary == null && state.summaryFailure != null
-            ? MetricsTilesDisplay(
-                compact: compact,
-                onRetry: _loadAttendanceSummary,
-                onTileTap: _loadAttendanceSummary,
-              )
-            : SummaryCardsWidget(
-                items: _summaryItems(state.summary),
-                compact: compact,
-              );
-
+  Widget _buildContent(AttendanceState state, {required bool compact}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        summaryCards,
+        _buildSummary(state, compact: compact),
         AttendanceDisplayWidget(
           state: state,
           selectedFilter: _selectedFilter,
@@ -190,26 +160,48 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
     );
   }
 
-  List<SummaryCardItem> _summaryItems(AttendanceSummaryModel? summary) {
+  /// The summary tiles for the state of the `attendance_summary` request.
+  Widget _buildSummary(AttendanceState state, {required bool compact}) {
+    // A failed request shows its error, even over an earlier range's numbers.
+    if (state.summaryFailure != null) {
+      return DashboardErrorTile(
+        onRetry: _loadAttendanceSummary,
+        minHeight: compact ? Dimens.dimen_200 : Dimens.dimen_120,
+      );
+    }
+
+    // No numbers yet also covers the moment before the first request starts.
+    final summary = state.summary;
+    if (state.summaryLoading || summary == null) {
+      return SummaryCardsShimmer(itemCount: 4, compact: compact);
+    }
+
+    return SummaryCardsWidget(
+      items: _summaryItems(summary),
+      compact: compact,
+    );
+  }
+
+  List<SummaryCardItem> _summaryItems(AttendanceSummaryModel summary) {
     String label(String key, String fallback) =>
-        summary?.labels[key]?.toString() ?? fallback;
+        summary.labels[key]?.toString() ?? fallback;
 
     return [
       SummaryCardItem(
         title: label('total_rosters', 'No. of Rosters'),
-        value: summary == null ? '-' : '${summary.totalRosters}',
+        value: '${summary.totalRosters}',
       ),
       SummaryCardItem.percent(
-        title: label('sm_attendance_pct', 'Attendance'),
-        value: summary?.smAttendancePct,
+        title: label('sm_attendance_pct', 'SM Attendance'),
+        value: summary.smAttendancePct,
       ),
       SummaryCardItem.percent(
         title: label('punctuality_pct', 'Punctuality'),
-        value: summary?.punctualityPct,
+        value: summary.punctualityPct,
       ),
       SummaryCardItem.percent(
         title: label('no_show_pct', 'No Show'),
-        value: summary?.noShowPct,
+        value: summary.noShowPct,
       ),
     ];
   }
@@ -233,12 +225,11 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
     if (updated != null && mounted) _applyFilter(updated);
   }
 
-  /// Shows [filter] in the chips and reloads the page for it.
+  /// Shows [filter] in the chips and reloads the summary and the tables for
+  /// it.
   void _applyFilter(SelectedFilter filter) {
     setState(() => _selectedFilter = filter);
-
-    final bloc = context.read<AttendanceBloc>();
-    final filters = AttendanceSummaryRequestParams.fromFilter(filter);
-    AttendanceDisplayWidget.fetchRankings(bloc, filters);
+    _loadAttendanceSummary();
+    _loadRankings(reset: true);
   }
 }

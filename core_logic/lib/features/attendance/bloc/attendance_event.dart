@@ -14,7 +14,13 @@ class FetchAttendanceSummary extends AttendanceEvent {
 class FetchAttendanceBreakdown extends AttendanceEvent {
   final AttendanceBreakdownRequestParams params;
 
+  /// Whether the table's rows are dropped before the request, as when the
+  /// filters change. A re-sort or a switch of bucket keeps them on screen
+  /// until the new rows arrive.
+  final bool reset;
+
   FetchAttendanceBreakdown({
     required this.params,
+    this.reset = false,
   });
 }

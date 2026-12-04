@@ -1,10 +1,12 @@
 import 'package:core_flutter/core/localization/string_manager.dart';
+import 'package:core_flutter/core/network/failure/failure.dart';
+import 'package:core_flutter/core/network/failure/network_failure.dart';
 import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../dashboard/widgets/metrics_tiles_display.dart';
+import '../../dashboard/widgets/dashboard_error_tile.dart';
 import '../../dashboard/widgets/titled_panel.dart';
 import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../utils/feature_images.dart';
@@ -20,8 +22,14 @@ import 'attendance_table_shimmer.dart';
 import 'attendance_table_widget.dart';
 
 /// The attendance tables, one under another: cafeterias, site managers and
-/// area managers. [compact] is the phone layout.
+/// area managers. Each has its own request, so each shows its own placeholder
+/// while it loads and its own error with a retry when it fails. [compact] is
+/// the phone layout.
 class AttendanceDisplayWidget extends StatelessWidget {
+  /// The status the API answers with for a table it does not offer the user,
+  /// e.g. the area manager table for an area manager.
+  static const int _refusedStatus = 400;
+
   final AttendanceState state;
   final SelectedFilter selectedFilter;
   final bool compact;
@@ -33,11 +41,13 @@ class AttendanceDisplayWidget extends StatelessWidget {
     this.compact = false,
   });
 
-  /// Loads the top ten of every table for [filters].
+  /// Loads the top ten of every table for [filters]. [reset] drops the rows
+  /// on screen first, for when the filters have changed.
   static void fetchRankings(
     AttendanceBloc bloc,
-    AttendanceSummaryRequestParams filters,
-  ) {
+    AttendanceSummaryRequestParams filters, {
+    bool reset = false,
+  }) {
     for (final groupBy in AttendanceBreakdownRequestParams.groupByOptions) {
       bloc.add(
         FetchAttendanceBreakdown(
@@ -45,6 +55,7 @@ class AttendanceDisplayWidget extends StatelessWidget {
             filters: filters,
             groupBy: groupBy,
           ),
+          reset: reset,
         ),
       );
     }
@@ -52,20 +63,10 @@ class AttendanceDisplayWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final allRankingsFailed =
-        AttendanceBreakdownRequestParams.groupByOptions.every(
-      state.rankingFailures.containsKey,
-    );
-    if (allRankingsFailed) return _buildMetricsTiles(context);
-
     final groups = <Widget>[];
     for (final groupBy in AttendanceBreakdownRequestParams.groupByOptions) {
-      if (state.rankingLoadingGroups.contains(groupBy)) {
-        groups.add(_buildLoadingGroup(groupBy));
-      } else {
-        final ranking = state.rankings[groupBy];
-        if (ranking != null) groups.add(_buildGroup(context, ranking));
-      }
+      final group = _buildSection(context, groupBy);
+      if (group != null) groups.add(group);
     }
     if (groups.isEmpty) return const SizedBox.shrink();
 
@@ -82,53 +83,72 @@ class AttendanceDisplayWidget extends StatelessWidget {
     );
   }
 
+  /// The table of [groupBy] for the state of its request, or null when the
+  /// table is left out.
+  Widget? _buildSection(BuildContext context, String groupBy) {
+    final failure = state.rankingFailures[groupBy];
+    if (failure != null) {
+      return _isRefusal(failure) ? null : _buildFailedGroup(context, groupBy);
+    }
+
+    // No rows yet: the first load, or new filters. A re-sort keeps its rows
+    // on screen until the new order arrives.
+    final ranking = state.rankings[groupBy];
+    if (ranking == null) return _buildLoadingGroup(groupBy);
+
+    return _buildGroup(context, ranking);
+  }
+
+  /// Whether [failure] is the API declining the table, not a failed request.
+  bool _isRefusal(Failure failure) =>
+      failure is NetworkFailure && failure.status == _refusedStatus;
+
   Widget _buildLoadingGroup(String groupBy) {
     final showNote = groupBy == 'area_manager';
-    final split = state.rankings[groupBy]?.split ?? true;
 
     return compact
-        ? AttendanceCardShimmer(split: split, showNote: showNote)
-        : AttendanceTableShimmer(split: split, showNote: showNote);
+        ? AttendanceCardShimmer(showNote: showNote)
+        : AttendanceTableShimmer(showNote: showNote);
   }
 
-  Widget _buildMetricsTiles(BuildContext context) {
-    final strings = inject<StringManager>();
-    final gap = SizedBox(height: compact ? Dimens.dimen_36 : Dimens.dimen_56);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final groupBy
-            in AttendanceBreakdownRequestParams.groupByOptions) ...[
-          gap,
-          _buildMetricsGroup(context, groupBy, strings),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildMetricsGroup(
-    BuildContext context,
-    String groupBy,
-    StringManager strings,
-  ) {
+  /// The table's title above the error, with a retry that sends only this
+  /// table's request again.
+  Widget _buildFailedGroup(BuildContext context, String groupBy) {
     final (titleKey, iconPath, _) = _groupDetails(groupBy);
+
     return TitledPanel(
       iconPath: iconPath,
-      title: strings.getText(key: titleKey),
+      title: inject<StringManager>().getText(key: titleKey),
       compact: compact,
-      child: _buildMetricsSection(context),
+      child: DashboardErrorTile(
+        onRetry: () => _retry(context, groupBy),
+        minHeight: compact ? Dimens.dimen_200 : Dimens.dimen_220,
+      ),
     );
   }
 
-  Widget _buildMetricsSection(BuildContext context) {
-    return MetricsTilesDisplay(
-      compact: compact,
-      onRetry: () => fetchRankings(
-        context.read<AttendanceBloc>(),
-        AttendanceSummaryRequestParams.fromFilter(selectedFilter),
-      ),
-    );
+  /// Asks again for the table of [groupBy], in the bucket and order it last
+  /// had when it has been shown before.
+  void _retry(BuildContext context, String groupBy) {
+    final filters = AttendanceSummaryRequestParams.fromFilter(selectedFilter);
+    final last = state.rankings[groupBy];
+
+    context.read<AttendanceBloc>().add(
+          FetchAttendanceBreakdown(
+            params: last == null
+                ? AttendanceBreakdownRequestParams(
+                    filters: filters,
+                    groupBy: groupBy,
+                  )
+                : AttendanceBreakdownRequestParams(
+                    filters: filters,
+                    groupBy: groupBy,
+                    bucket: last.bucket,
+                    sortBy: last.sortBy,
+                    sortDir: last.sortDir,
+                  ),
+          ),
+        );
   }
 
   (String, String, String) _groupDetails(String groupBy) => switch (groupBy) {
