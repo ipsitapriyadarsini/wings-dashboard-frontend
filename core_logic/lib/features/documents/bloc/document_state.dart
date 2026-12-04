@@ -23,6 +23,7 @@ class DocumentsState extends Equatable {
 
   /// The tile counts; all missing until the summary API answers.
   final DocumentsSummary summary;
+  final bool summaryLoading;
   final Failure? summaryFailure;
 
   const DocumentsState({
@@ -36,6 +37,7 @@ class DocumentsState extends Equatable {
     this.category = DocumentCategory.all,
     this.typeCounts = DocumentTypeCounts.empty,
     this.summary = DocumentsSummary.empty,
+    this.summaryLoading = false,
     this.summaryFailure,
   });
 
@@ -60,6 +62,7 @@ class DocumentsState extends Equatable {
     DocumentCategory? category,
     DocumentTypeCounts? typeCounts,
     DocumentsSummary? summary,
+    bool? summaryLoading,
     Failure? summaryFailure,
     bool clearSummaryFailure = false,
   }) {
@@ -74,6 +77,7 @@ class DocumentsState extends Equatable {
       category: category ?? this.category,
       typeCounts: typeCounts ?? this.typeCounts,
       summary: summary ?? this.summary,
+      summaryLoading: summaryLoading ?? this.summaryLoading,
       summaryFailure:
           clearSummaryFailure ? null : summaryFailure ?? this.summaryFailure,
     );
@@ -91,6 +95,7 @@ class DocumentsState extends Equatable {
         category,
         typeCounts,
         summary,
+        summaryLoading,
         summaryFailure,
       ];
 }

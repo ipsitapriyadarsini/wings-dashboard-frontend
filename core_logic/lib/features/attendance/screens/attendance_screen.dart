@@ -26,6 +26,7 @@ import '../model/attendance_summary_model.dart';
 import '../model/attendance_summary_request_params.dart';
 import '../repository/attendance_repository.dart';
 import '../shared/widgets/summary_cards.dart';
+import '../shared/widgets/summary_shimmer.dart';
 import '../widgets/attendance_display_widget.dart';
 
 class AttendanceScreen extends StatelessWidget {
@@ -163,16 +164,18 @@ class _AttendanceScreenContentState extends State<_AttendanceScreenContent> {
     AttendanceState state, {
     required bool compact,
   }) {
-    final summaryCards = state.summary == null && state.summaryFailure != null
-        ? MetricsTilesDisplay(
-            compact: compact,
-            onRetry: _loadAttendanceSummary,
-            onTileTap: _loadAttendanceSummary,
-          )
-        : SummaryCardsWidget(
-            items: _summaryItems(state.summary),
-            compact: compact,
-          );
+    final summaryCards = state.summaryLoading
+        ? SummaryCardsShimmer(itemCount: 4, compact: compact)
+        : state.summary == null && state.summaryFailure != null
+            ? MetricsTilesDisplay(
+                compact: compact,
+                onRetry: _loadAttendanceSummary,
+                onTileTap: _loadAttendanceSummary,
+              )
+            : SummaryCardsWidget(
+                items: _summaryItems(state.summary),
+                compact: compact,
+              );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

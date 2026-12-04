@@ -14,6 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:core_logic/features/attendance/shared/widgets/summary_cards.dart';
+import 'package:core_logic/features/attendance/shared/widgets/summary_shimmer.dart';
 import 'package:core_logic/features/dashboard/utils/score_format.dart';
 import 'package:core_logic/features/dashboard/bloc/metrics_tiles_bloc.dart';
 import 'package:core_logic/features/dashboard/bloc/metrics_tiles_event.dart';
@@ -320,6 +321,10 @@ class _DocumentsScreenState extends State<DocumentsScreen> {
   }
 
   Widget _buildSummary(DocumentsState state, {required bool compact}) {
+    if (state.summaryLoading) {
+      return SummaryCardsShimmer(itemCount: 4, compact: compact);
+    }
+
     if (state.summaryFailure != null) {
       final retry = () => _bloc.add(
             LoadDocumentsSummary(

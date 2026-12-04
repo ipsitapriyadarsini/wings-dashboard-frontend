@@ -32,23 +32,29 @@ class DocumentsBloc extends Bloc<DocumentsEvent, DocumentsState> {
     LoadDocumentsSummary event,
     Emitter<DocumentsState> emit,
   ) async {
-    // The tiles show dashes while the counts for the new filters load, and
-    // stay that way when the request fails.
+    // Clear the previous counts while the new filters load.
     emit(state.copyWith(
       summary: DocumentsSummary.empty,
+      summaryLoading: true,
       clearSummaryFailure: true,
     ));
 
     final result = await repository.getSummary(event.params);
     result.fold(
-      (failure) => emit(state.copyWith(summaryFailure: failure)),
+      (failure) => emit(state.copyWith(
+        summaryLoading: false,
+        summaryFailure: failure,
+      )),
       (response) {
         final data = response.response.data;
         if (data is Map<String, dynamic>) {
           emit(state.copyWith(
             summary: DocumentsSummary.fromJson(data),
+            summaryLoading: false,
             clearSummaryFailure: true,
           ));
+        } else {
+          emit(state.copyWith(summaryLoading: false));
         }
       },
     );
