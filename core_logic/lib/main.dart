@@ -5,6 +5,7 @@ import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+import 'features/access/widgets/access_gate.dart';
 import 'features/utils/platform_specific_import/platform_admin_session.dart';
 import 'features/utils/platform_specific_import/platform_url_strategy.dart';
 import 'url_constants/url_constants.dart';
@@ -60,7 +61,8 @@ class CoreLogicApp extends StatelessWidget {
       supportedLocales: HBLocales.locales,
       builder: (context, child) {
         dimen.Dimens.initDimens(context);
-        return child!;
+        // No page is built until the user's access is known.
+        return AccessGate(child: child!);
       },
       routerConfig: inject<HBRouter>().router,
     );

@@ -165,5 +165,9 @@
   "cluster": "Cluster",
   "name_and_cluster": "Name, Cluster",
   "cafe_count_one": "cafe",
-  "cafe_count_many": "cafes"
+  "cafe_count_many": "cafes",
+  "no_access_title": "You don't have access to Wings Dashboard",
+  "no_access_message": "Please contact your administrator.",
+  "no_cafeterias_mapped_title": "No cafeterias are mapped to you",
+  "no_cafeterias_mapped_message": "Please contact your administrator to get them mapped."
 }

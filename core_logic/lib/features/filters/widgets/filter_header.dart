@@ -6,10 +6,12 @@ import 'package:flutter/material.dart';
 import '../screen/filter_home_screen/model/models.dart';
 import '../screen/multi_selection_filter/model/mutli_selection_list_type.dart';
 import '../../utils/feature_images.dart';
+import '../utils/filter_presets.dart';
 import 'filter_header_chip.dart';
 
-/// The row of filter chips under a page's title. [scrollable] is the phone
-/// variant: smaller chips in one horizontally scrolling row.
+/// The row of filter chips under a page's title: the date, then one chip per
+/// list the signed-in user may filter by. [scrollable] is the phone variant:
+/// smaller chips in one horizontally scrolling row.
 class FilterHeader extends StatelessWidget {
   final String dateLabel;
 
@@ -59,18 +61,29 @@ class FilterHeader extends StatelessWidget {
     return picked == 0 ? all : '$picked';
   }
 
+  /// The icon and the name of the chip that opens the list of [type].
+  (String, String) _chipOf(ListType type) => switch (type) {
+        ListType.city => (FeatureImages.location, 'city'),
+        ListType.company => (FeatureImages.company, 'company'),
+        ListType.vendor => (FeatureImages.vendor, 'vendor'),
+        _ => (FeatureImages.cafeteria, 'cafeteria'),
+      };
+
   @override
   Widget build(BuildContext context) {
     final strings = inject<StringManager>();
 
-    FilterHeaderChip listChip(String iconPath, String nameKey, ListType type) =>
-        FilterHeaderChip(
-          iconPath: iconPath,
-          label:
-              '${strings.getText(key: nameKey)} (${_countLabel(strings, type)})',
-          onTap: _tap(type),
-          compact: scrollable,
-        );
+    FilterHeaderChip listChip(ListType type) {
+      final (iconPath, nameKey) = _chipOf(type);
+
+      return FilterHeaderChip(
+        iconPath: iconPath,
+        label:
+            '${strings.getText(key: nameKey)} (${_countLabel(strings, type)})',
+        onTap: _tap(type),
+        compact: scrollable,
+      );
+    }
 
     final chips = <Widget>[
       // A Builder, so the menu is placed under this chip and not the row.
@@ -82,10 +95,9 @@ class FilterHeader extends StatelessWidget {
           compact: scrollable,
         ),
       ),
-      listChip(FeatureImages.location, 'city', ListType.city),
-      listChip(FeatureImages.company, 'company', ListType.company),
-      listChip(FeatureImages.cafeteria, 'cafeteria', ListType.cafe),
-      if (showVendor) listChip(FeatureImages.vendor, 'vendor', ListType.vendor),
+      // The same lists the filter itself offers this user.
+      for (final type in FilterPresets.listTypes(vendor: showVendor))
+        listChip(type),
     ];
 
     if (scrollable) {
