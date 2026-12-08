@@ -56,6 +56,8 @@
   "documents_download_not_ready": "Document is yet to be generated",
   "last_week": "Last Week",
   "cafeteria_score": "Cafeteria Score",
+  "cafeteria_score_not_available": "Cafeteria Score not available",
+  "cafeteria_score_not_available_hint": "Please update the filters & try again",
   "next_update_on": "Next update on:",
   "out_of": "out of",
   "scorecard_section_title": "Scorecards",

@@ -76,7 +76,6 @@ class CafeScoreResponse {
         ),
         topCafeterias: best,
         bottomCafeterias: worst,
-        noScoreMessage: noScoreMessage,
         showRankings: rankingsHiddenReason != _singleCafe,
       );
 

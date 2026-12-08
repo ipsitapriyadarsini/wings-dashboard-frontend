@@ -40,6 +40,8 @@ class FeatureImages {
   static final String disclaimer = _getLocation('disclaimer.svg');
   static final String info = _getLocation('info.svg');
   static final String errorRetryIcon = _getLocation('error_retry_icon.svg');
+  static final String scoreNotAvailable =
+      _getLocation('score_not_available.svg');
 
   static String _getLocation(String name) {
     return imagesDirLocation + name;
