@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import '../../filters/model/date_filter_params.dart';
 import '../../utils/feature_images.dart';
 import '../api/insights_api.dart';
+import '../model/dashboard_scope.dart';
 import '../model/insight_item.dart';
 import '../model/insights_page.dart';
 import 'dashboard_error_tile.dart';
@@ -26,7 +27,14 @@ class InsightsSection extends StatefulWidget {
   /// The top-bar date range; empty until the user picks one.
   final DateFilterParams date;
 
-  const InsightsSection({super.key, required this.date});
+  /// The cities, companies and cafeterias picked in the filter.
+  final DashboardScope scope;
+
+  const InsightsSection({
+    super.key,
+    required this.date,
+    this.scope = const DashboardScope(),
+  });
 
   @override
   State<InsightsSection> createState() => _InsightsSectionState();
@@ -71,6 +79,7 @@ class _InsightsSectionState extends State<InsightsSection> {
     });
     final InsightsPage? result = await InsightsApi.fetch(
       date: widget.date,
+      scope: widget.scope,
       gap: _selectedType,
       page: _page,
       limit: _pageSize,

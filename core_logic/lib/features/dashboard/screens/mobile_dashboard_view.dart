@@ -10,6 +10,7 @@ import '../../filters/screen/filter_home_screen/model/models.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/paginated_loader.dart';
 import '../api/insights_api.dart';
+import '../model/dashboard_scope.dart';
 import '../model/insight_item.dart';
 import '../widgets/mobile/mobile_insights_list.dart';
 
@@ -21,6 +22,9 @@ class MobileDashboardView extends StatefulWidget {
 
   /// The top-bar date range; empty until the user picks one.
   final DateFilterParams date;
+
+  /// The cities, companies and cafeterias picked in the filter.
+  final DashboardScope scope;
 
   final String dateLabel;
   final SelectedFilter selectedFilter;
@@ -34,6 +38,7 @@ class MobileDashboardView extends StatefulWidget {
     required this.scorecards,
     required this.operations,
     required this.date,
+    required this.scope,
     required this.dateLabel,
     required this.selectedFilter,
     required this.onPickDate,
@@ -81,6 +86,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
   Future<PageResult<InsightItem>?> _fetchInsights(int page) async {
     final result = await InsightsApi.fetch(
       date: widget.date,
+      scope: widget.scope,
       gap: _selectedType,
       page: page + 1,
       limit: _pageSize,
@@ -138,6 +144,7 @@ class _MobileDashboardViewState extends State<MobileDashboardView> {
           dateLabel: widget.dateLabel,
           onPickDate: widget.onPickDate,
           onOpenFilter: widget.onOpenFilter,
+          selectedFilter: widget.selectedFilter,
           padding: EdgeInsets.fromLTRB(
             Dimens.dimen_16,
             Dimens.dimen_8,

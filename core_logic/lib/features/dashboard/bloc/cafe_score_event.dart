@@ -1,3 +1,5 @@
+import '../model/dashboard_scope.dart';
+
 sealed class CafeScoreEvent {}
 
 class GetCafeScore extends CafeScoreEvent {
@@ -5,5 +7,8 @@ class GetCafeScore extends CafeScoreEvent {
   /// then uses the last completed week.
   final String? dateFilter;
 
-  GetCafeScore({this.dateFilter});
+  /// The cities, companies and cafeterias picked in the filter.
+  final DashboardScope scope;
+
+  GetCafeScore({this.dateFilter, this.scope = const DashboardScope()});
 }

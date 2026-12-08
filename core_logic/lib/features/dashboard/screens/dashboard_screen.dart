@@ -21,6 +21,7 @@ import '../bloc/cafe_score_state.dart';
 import '../bloc/metrics_tiles_bloc.dart';
 import '../bloc/metrics_tiles_event.dart';
 import '../bloc/metrics_tiles_state.dart';
+import '../model/dashboard_scope.dart';
 import '../widgets/dashboard_error_tile.dart';
 import '../widgets/dashboard_shimmer.dart';
 import '../widgets/insights_section.dart';
@@ -93,6 +94,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   DateFilterParams get _topBarDate =>
       DateFilterParams.fromFilter(_selectedFilter);
 
+  /// The cities, companies and cafeterias picked in the filter, sent with
+  /// all three requests.
+  DashboardScope get _scope => DashboardScope.fromFilter(_selectedFilter);
+
   /// The top-bar range when the score card supports it. Otherwise null, and
   /// the API uses its default: the last completed week (PRD 6.1).
   String? get _scoreDateFilter {
@@ -101,11 +106,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   void _loadCafeScore() {
-    _cafeScoreBloc.add(GetCafeScore(dateFilter: _scoreDateFilter));
+    _cafeScoreBloc.add(
+      GetCafeScore(dateFilter: _scoreDateFilter, scope: _scope),
+    );
   }
 
   void _loadMetricsTiles() {
-    _metricsTilesBloc.add(GetMetricsTiles(date: _topBarDate));
+    _metricsTilesBloc.add(GetMetricsTiles(date: _topBarDate, scope: _scope));
   }
 
   @override
@@ -120,6 +127,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         scorecards: scorecards,
         operations: operations,
         date: _topBarDate,
+        scope: _scope,
         dateLabel: DateRangeMenu.label(_selectedFilter),
         selectedFilter: _selectedFilter,
         onPickDate: _pickDate,
@@ -134,6 +142,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           dateLabel: DateRangeMenu.label(_selectedFilter),
           onPickDate: _pickDate,
           onOpenFilter: _openDashboardFilter,
+          selectedFilter: _selectedFilter,
           padding: EdgeInsets.only(
             top: Dimens.dimen_24,
             bottom: Dimens.dimen_28,
@@ -156,6 +165,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 InsightsSection(
                   key: ValueKey(_selectionId),
                   date: _topBarDate,
+                  scope: _scope,
                 ),
               ],
             ),

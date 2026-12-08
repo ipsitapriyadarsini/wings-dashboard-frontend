@@ -26,7 +26,7 @@ class MetricsTilesBloc extends Bloc<MetricsTilesEvent, MetricsTilesState> {
     final result = await NetworkManager.getInstance().request(
       URLConstants.wingsMetricsTiles,
       RequestMethod.post,
-      data: event.date.toJson(),
+      data: {...event.date.toJson(), ...event.scope.toJson()},
     );
     result.fold(
       (failure) => emit(MetricsTilesError(failure: failure)),

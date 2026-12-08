@@ -27,6 +27,7 @@ class CafeScoreBloc extends Bloc<CafeScoreEvent, CafeScoreState> {
       RequestMethod.post,
       data: <String, dynamic>{
         if (event.dateFilter != null) 'date_filter': event.dateFilter,
+        ...event.scope.toJson(),
       },
     );
     result.fold(
