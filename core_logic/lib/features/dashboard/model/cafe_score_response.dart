@@ -80,12 +80,12 @@ class CafeScoreResponse {
         showRankings: rankingsHiddenReason != _singleCafe,
       );
 
-  // TODO: ranking item keys are unconfirmed; the API returned empty lists.
+  /// A ranked cafeteria arrives as `{location_id, score, name, city}`.
   static List<CafeteriaRank> _ranks(dynamic raw) => [
         for (final r in _list(raw))
           CafeteriaRank(
-            name: (_map(r)['name'] ?? _map(r)['cafe_name'])?.toString() ?? '',
-            city: (_map(r)['city'] ?? _map(r)['city_name'])?.toString() ?? '',
+            name: _map(r)['name']?.toString() ?? '',
+            city: _map(r)['city']?.toString() ?? '',
             score: _toDouble(_map(r)['score']) ?? 0,
           ),
       ];
