@@ -15,9 +15,15 @@ import '../utils/score_format.dart';
 
 /// Purple card showing a score out of [ScoreTrend.maxScore] with a line chart
 /// of its trend. Every point is labelled with its value.
+///
+/// A period without a score shows a dash for the score and [noScoreMessage]
+/// where the chart would be; it is never shown as a score of zero.
 class ScoreTrendCard extends StatelessWidget {
   final String title;
   final ScoreTrend trend;
+
+  /// Why there is no score, in the backend's words.
+  final String? noScoreMessage;
 
   /// Phone size: smaller text and a shorter card.
   final bool compact;
@@ -26,8 +32,11 @@ class ScoreTrendCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.trend,
+    this.noScoreMessage,
     this.compact = false,
   });
+
+  bool get _hasScore => trend.currentScore != null;
 
   static final Color _dividerColor = HBColors.grayHigh.withValues(alpha: 0.24);
 
@@ -65,8 +74,8 @@ class ScoreTrendCard extends StatelessWidget {
             separatorColor: _dividerColor,
           ),
           gap,
-          Expanded(child: _buildChart()),
-          _buildMonthLabels(),
+          Expanded(child: _hasScore ? _buildChart() : _buildNoScore()),
+          if (_hasScore) _buildMonthLabels(),
         ],
       ),
     );
@@ -112,7 +121,7 @@ class ScoreTrendCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             HBTextView(
-              data: ScoreFormat.score(trend.currentScore),
+              data: ScoreFormat.scoreOrDash(trend.currentScore),
               // The web score sits 6 closer to the line under it.
               style: compact
                   ? TextStyles.getDisplayD2BoldStyle()
@@ -120,16 +129,34 @@ class ScoreTrendCard extends StatelessWidget {
                       .copyWith(height: 42 / 36),
               textColor: HBColors.yellowPrimary,
             ),
-            HBTextView(
-              data: '${strings.getText(key: 'out_of')} ${trend.maxScore}',
-              style: compact
-                  ? TextStyles.getBodyB5Style()
-                  : TextStyles.getBodyB2Style(),
-              textColor: HBColors.whitePrimary,
-            ),
+            if (_hasScore)
+              HBTextView(
+                data: '${strings.getText(key: 'out_of')} ${trend.maxScore}',
+                style: compact
+                    ? TextStyles.getBodyB5Style()
+                    : TextStyles.getBodyB2Style(),
+                textColor: HBColors.whitePrimary,
+              ),
           ],
         ),
       ],
+    );
+  }
+
+  /// The reason there is no score, in the chart's place.
+  Widget _buildNoScore() {
+    final message = noScoreMessage?.trim() ?? '';
+
+    return Center(
+      child: HBTextView(
+        data: message.isNotEmpty
+            ? message
+            : inject<StringManager>().getText(key: 'no_data'),
+        style:
+            compact ? TextStyles.getBodyB5Style() : TextStyles.getBodyB2Style(),
+        textColor: HBColors.whitePrimary,
+        textAlignment: TextAlign.center,
+      ),
     );
   }
 

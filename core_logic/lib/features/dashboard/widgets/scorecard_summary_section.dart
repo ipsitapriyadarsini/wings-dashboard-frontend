@@ -72,13 +72,14 @@ class ScorecardSummarySection extends StatelessWidget {
         ScoreTrendCard(
           title: inject<StringManager>().getText(key: 'cafeteria_score'),
           trend: summary.trend,
+          noScoreMessage: summary.noScoreMessage,
           compact: true,
         ),
         SizedBox(height: Dimens.dimen_8),
         RankedCafeteriasTabsCard(
           topCafeterias: summary.topCafeterias,
           bottomCafeterias: summary.bottomCafeterias,
-          onViewAll: () => context.go(AppRoutes.scorecards.fullPath),
+          onViewAll: _viewAll(context),
         ),
       ],
     );
@@ -138,6 +139,7 @@ class ScorecardSummarySection extends StatelessWidget {
     return ScoreTrendCard(
       title: inject<StringManager>().getText(key: 'cafeteria_score'),
       trend: summary.trend,
+      noScoreMessage: summary.noScoreMessage,
     );
   }
 
@@ -157,9 +159,16 @@ class ScorecardSummarySection extends StatelessWidget {
     );
   }
 
+  /// Opens the Scorecards page. Null while there is no score: the PRD (7.1)
+  /// opens the individual scorecards only for a range that has one.
+  VoidCallback? _viewAll(BuildContext context) =>
+      summary.hasScore ? () => context.go(AppRoutes.scorecards.fullPath) : null;
+
   Widget _buildViewAll(BuildContext context) {
+    final onTap = _viewAll(context);
+
     return HbGestureDetector(
-      onTap: () => context.go(AppRoutes.scorecards.fullPath),
+      onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: Dimens.dimen_12,
@@ -177,7 +186,8 @@ class ScorecardSummarySection extends StatelessWidget {
                 data:
                     inject<StringManager>().getText(key: 'view_all_scorecards'),
                 style: TextStyles.getSubHeadingS2Style(),
-                textColor: HBColors.purplePrimary,
+                textColor:
+                    onTap == null ? HBColors.blackLow : HBColors.purplePrimary,
               ),
             ),
             SizedBox(width: Dimens.dimen_8),

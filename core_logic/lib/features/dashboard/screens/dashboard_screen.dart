@@ -48,9 +48,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     responseObject: null,
   );
 
-  // The score card's range until the user picks one it supports.
-  static const String _defaultScoreDateFilter = 'last_month';
-
   /// The score card only takes completed weeks and whole months. The API
   /// rejects the top bar's other ranges: today, yesterday, last 7 or 30 days,
   /// and a custom range of single days.
@@ -96,12 +93,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   DateFilterParams get _topBarDate =>
       DateFilterParams.fromFilter(_selectedFilter);
 
-  /// The top-bar range when the score card supports it, else its default.
-  String get _scoreDateFilter {
+  /// The top-bar range when the score card supports it. Otherwise null, and
+  /// the API uses its default: the last completed week (PRD 6.1).
+  String? get _scoreDateFilter {
     final picked = _selectedFilter.selectedDateFilterKey;
-    return picked != null && _scoreDateFilters.contains(picked)
-        ? picked
-        : _defaultScoreDateFilter;
+    return _scoreDateFilters.contains(picked) ? picked : null;
   }
 
   void _loadCafeScore() {

@@ -13,10 +13,11 @@ import '../cafeteria_rank_row.dart';
 
 /// Phone version of the Top/Bottom 3 cafeterias: one card with a tab switch
 /// between the two lists, and a "View all scorecards" link underneath.
+/// The link is greyed out and does nothing while [onViewAll] is null.
 class RankedCafeteriasTabsCard extends StatefulWidget {
   final List<CafeteriaRank> topCafeterias;
   final List<CafeteriaRank> bottomCafeterias;
-  final VoidCallback onViewAll;
+  final VoidCallback? onViewAll;
 
   const RankedCafeteriasTabsCard({
     super.key,
@@ -127,6 +128,9 @@ class _RankedCafeteriasTabsCardState extends State<RankedCafeteriasTabsCard> {
   }
 
   Widget _buildViewAll(BuildContext context, StringManager strings) {
+    final enabled = widget.onViewAll != null;
+    final color = enabled ? HBColors.purplePrimary : HBColors.blackLow;
+
     return HbGestureDetector(
       onTap: widget.onViewAll,
       child: Container(
@@ -135,7 +139,8 @@ class _RankedCafeteriasTabsCardState extends State<RankedCafeteriasTabsCard> {
           vertical: Dimens.dimen_8,
         ),
         decoration: BoxDecoration(
-          color: HBColors.purpleSecondary,
+          color:
+              enabled ? HBColors.purpleSecondary : HBColors.secondaryBackground,
           borderRadius: BorderRadius.circular(Dimens.dimen_12),
         ),
         child: Row(
@@ -144,14 +149,11 @@ class _RankedCafeteriasTabsCardState extends State<RankedCafeteriasTabsCard> {
               data: strings.getText(key: 'view_all_scorecards'),
               style: TextStyles.getBodyB2Style()
                   .copyWith(fontStyle: FontStyle.italic),
-              textColor: HBColors.purplePrimary,
+              textColor: color,
             ),
-            // The shared arrow is grey; tint it purple like the label.
+            // The shared arrow is grey; tint it like the label.
             ColorFiltered(
-              colorFilter: const ColorFilter.mode(
-                HBColors.purplePrimary,
-                BlendMode.srcIn,
-              ),
+              colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
               child: HBImages.getLocalSVGImage(
                 HBImages.rightArrow,
                 context,

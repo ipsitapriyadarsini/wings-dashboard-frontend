@@ -1,7 +1,9 @@
 sealed class CafeScoreEvent {}
 
 class GetCafeScore extends CafeScoreEvent {
-  final String dateFilter;
+  /// One of the score's own ranges. Null leaves the range to the API, which
+  /// then uses the last completed week.
+  final String? dateFilter;
 
-  GetCafeScore({required this.dateFilter});
+  GetCafeScore({this.dateFilter});
 }

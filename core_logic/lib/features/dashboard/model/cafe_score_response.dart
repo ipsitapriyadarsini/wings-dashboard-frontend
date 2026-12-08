@@ -3,7 +3,8 @@ import 'score_trend.dart';
 import 'scorecard_summary.dart';
 
 class CafeScoreResponse {
-  final double score;
+  /// Null when no cafeteria in scope has a score for the period.
+  final double? score;
   final int maxScore;
   final String dateFilter;
   final String label;
@@ -42,7 +43,7 @@ class CafeScoreResponse {
         .fold<double>(0, (a, b) => a + b);
 
     return CafeScoreResponse(
-      score: _toDouble(data['score']) ?? 0,
+      score: _toDouble(data['score']),
       maxScore: maxSum > 0 ? maxSum.round() : 100,
       dateFilter: data['date_filter']?.toString() ?? '',
       label: data['label']?.toString() ?? '',
@@ -72,6 +73,7 @@ class CafeScoreResponse {
         ),
         topCafeterias: best,
         bottomCafeterias: worst,
+        noScoreMessage: noScoreMessage,
       );
 
   // TODO: ranking item keys are unconfirmed; the API returned empty lists.

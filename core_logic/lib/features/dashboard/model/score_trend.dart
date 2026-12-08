@@ -8,7 +8,8 @@ class ScorePoint {
 }
 
 class ScoreTrend {
-  final double currentScore;
+  /// Null when the period has no score, which is not a score of zero.
+  final double? currentScore;
   final int maxScore;
   final DateTime? nextUpdateOn;
   final List<ScorePoint> points;

@@ -25,7 +25,9 @@ class CafeScoreBloc extends Bloc<CafeScoreEvent, CafeScoreState> {
     final result = await NetworkManager.getInstance().request(
       URLConstants.wingsCafeScore,
       RequestMethod.post,
-      data: <String, dynamic>{'date_filter': event.dateFilter},
+      data: <String, dynamic>{
+        if (event.dateFilter != null) 'date_filter': event.dateFilter,
+      },
     );
     result.fold(
       (failure) =>
