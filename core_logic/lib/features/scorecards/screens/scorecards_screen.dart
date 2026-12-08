@@ -1,6 +1,3 @@
-import 'package:core_flutter/core/ds_widgets/button/buttonTypeEnum/hb_button_type.dart';
-import 'package:core_flutter/core/ds_widgets/button/widget/hb_button.dart';
-import 'package:core_flutter/core/ds_widgets/loader/full_screen_loader.dart';
 import 'package:core_flutter/core/ds_widgets/separator/enum/separator_type.dart';
 import 'package:core_flutter/core/ds_widgets/separator/widget/separator.dart';
 import 'package:core_flutter/core/ds_widgets/textView/widget/hb_text_view.dart';
@@ -10,7 +7,6 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:core_flutter/core/res/styles/styles.dart';
 import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../base_widget/page_title.dart';
 import '../../../base_widget/pill_tabs.dart';
@@ -28,10 +24,10 @@ import '../../filters/utils/filter_presets.dart';
 import '../../filters/utils/selected_filter_ids.dart';
 import '../../filters/widgets/filter_header.dart';
 import '../../utils/app_utils.dart';
+import '../../utils/section_bloc.dart';
+import '../../utils/section_view.dart';
+import '../../utils/shimmer_block.dart';
 import '../api/scorecard_api.dart';
-import '../bloc/scorecard_bloc.dart';
-import '../bloc/scorecard_event.dart';
-import '../bloc/scorecard_state.dart';
 import '../model/scorecard.dart';
 import '../widgets/scorecard_card.dart';
 import '../widgets/sm_scorecard_card.dart';
@@ -52,6 +48,9 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
   /// Below this width the web cards switch to the stacked phone layout.
   static const double _wideCardMinWidth = 900;
 
+  /// How many grey cards stand in for the list while it loads.
+  static const int _placeholderCards = 3;
+
   SelectedFilter _selectedFilter = SelectedFilter(
     dateRangeSelected: [],
     optionsSelected: {},
@@ -60,7 +59,10 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
   );
 
   final FilterDateRange _dateRange = FilterDateRange.yesterday();
-  final ScorecardBloc _bloc = ScorecardBloc();
+
+  /// The list of the open tab: a newer page, tab or filter cancels the
+  /// request still in flight.
+  final SectionBloc<ScorecardPage> _bloc = SectionBloc();
 
   bool _smTab = false;
 
@@ -87,17 +89,32 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
         : picked;
   }
 
-  void _load() => _bloc.add(LoadScorecards(
-        siteManagers: _smTab,
-        page: _page,
-        limit: _pageSize,
-        date: _date,
-        scope: ScorecardScope(
-          cityIds: _selectedFilter.cityIds,
-          companyIds: _selectedFilter.companyIds,
-          locationIds: _selectedFilter.locationIds,
-        ),
-      ));
+  /// Loads the current page of the open tab.
+  void _load() {
+    final page = _page;
+    final limit = _pageSize;
+    final scope = ScorecardScope(
+      cityIds: _selectedFilter.cityIds,
+      companyIds: _selectedFilter.companyIds,
+      locationIds: _selectedFilter.locationIds,
+    );
+
+    if (_smTab) {
+      _bloc.load(() => ScorecardApi.fetchSiteManagers(
+            page: page,
+            limit: limit,
+            scope: scope,
+          ));
+    } else {
+      final date = _date;
+      _bloc.load(() => ScorecardApi.fetchCafeterias(
+            date: date,
+            page: page,
+            limit: limit,
+            scope: scope,
+          ));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -149,26 +166,15 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
             separatorColor:
                 isWeb ? HBColors.grayHigh : HBColors.purpleAccentPrimary,
           ),
-          Expanded(
-            child: BlocBuilder<ScorecardBloc, ScorecardState>(
-              bloc: _bloc,
-              builder: (context, state) => switch (state) {
-                ScorecardInitial() ||
-                ScorecardLoading() =>
-                  Center(child: ProgressLoader.getFullScreenLoader()),
-                ScorecardError() => _buildError(),
-                ScorecardLoaded() => _buildLoaded(state.page, isWeb),
-              },
-            ),
-          ),
+          Expanded(child: _buildBody(isWeb)),
         ],
       ),
     );
   }
 
-  Widget _buildLoaded(ScorecardPage data, bool isWeb) {
-    final cardGap = SizedBox(height: isWeb ? Dimens.dimen_36 : Dimens.dimen_32);
-
+  /// The list for the state of its request: grey cards while it loads, the
+  /// error tile with Try Again when it fails, else the cards and the pages.
+  Widget _buildBody(bool isWeb) {
     final scroll = LayoutBuilder(
       builder: (context, constraints) {
         // A narrow web window gets the stacked cards too.
@@ -186,41 +192,13 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
                   Dimens.dimen_8,
                   Dimens.dimen_24,
                 ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (data.items.isEmpty) _buildEmpty(data.noScoreMessage),
-              for (final card in data.items) ...[
-                if (_smTab)
-                  SmScorecardCard(
-                    key: ValueKey(card.id),
-                    card: card,
-                    compact: compact,
-                  )
-                else
-                  ScorecardCard(card: card, page: data, compact: compact),
-                cardGap,
-              ],
-              // Kept on an empty page past the first, so the user can go back.
-              if (data.items.isNotEmpty || _page > 1)
-                TablePagination(
-                  currentPage: _page,
-                  totalPages: (data.total / _pageSize).ceil().clamp(1, 1 << 30),
-                  pageSize: _pageSize,
-                  pageSizeOptions: _pageSizes,
-                  onPageChanged: (p) {
-                    setState(() => _page = p);
-                    _load();
-                  },
-                  onPageSizeChanged: (size) {
-                    setState(() {
-                      _pageSize = size;
-                      _page = 1;
-                    });
-                    _load();
-                  },
-                ),
-            ],
+          child: SectionView<ScorecardPage>(
+            bloc: _bloc,
+            placeholder: _buildPlaceholder(isWeb: isWeb, compact: compact),
+            onRetry: _load,
+            errorMinHeight: Dimens.getAdjustedDimen(_cardHeight(compact)),
+            builder: (data) =>
+                _buildCards(data, isWeb: isWeb, compact: compact),
           ),
         );
       },
@@ -228,6 +206,73 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
     return isWeb
         ? scroll
         : ColoredBox(color: HBColors.secondaryBackground, child: scroll);
+  }
+
+  SizedBox _cardGap(bool isWeb) =>
+      SizedBox(height: isWeb ? Dimens.dimen_36 : Dimens.dimen_32);
+
+  /// About the height of one card of the open tab, title included, so the
+  /// grey cards and the error tile take the room the real ones will.
+  double _cardHeight(bool compact) => switch ((_smTab, compact)) {
+        (false, false) => 216,
+        (false, true) => 316,
+        (true, false) => 360,
+        (true, true) => 340,
+      };
+
+  Widget _buildPlaceholder({required bool isWeb, required bool compact}) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < _placeholderCards; i++) ...[
+          if (i > 0) _cardGap(isWeb),
+          ShimmerBlock(height: _cardHeight(compact)),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildCards(
+    ScorecardPage data, {
+    required bool isWeb,
+    required bool compact,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (data.items.isEmpty) _buildEmpty(data.noScoreMessage),
+        for (final card in data.items) ...[
+          if (_smTab)
+            SmScorecardCard(
+              key: ValueKey(card.id),
+              card: card,
+              compact: compact,
+            )
+          else
+            ScorecardCard(card: card, page: data, compact: compact),
+          _cardGap(isWeb),
+        ],
+        // Kept on an empty page past the first, so the user can go back.
+        if (data.items.isNotEmpty || _page > 1)
+          TablePagination(
+            currentPage: _page,
+            totalPages: (data.total / _pageSize).ceil().clamp(1, 1 << 30),
+            pageSize: _pageSize,
+            pageSizeOptions: _pageSizes,
+            onPageChanged: (p) {
+              setState(() => _page = p);
+              _load();
+            },
+            onPageSizeChanged: (size) {
+              setState(() {
+                _pageSize = size;
+                _page = 1;
+              });
+              _load();
+            },
+          ),
+      ],
+    );
   }
 
   /// The Cafeteria / SM switch. [expand] splits the full width between the
@@ -294,34 +339,6 @@ class _ScorecardsScreenState extends State<ScorecardsScreen> {
           style: TextStyles.getBodyB3Style(),
           textColor: HBColors.blackLow,
           textAlignment: TextAlign.center,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildError() {
-    final strings = inject<StringManager>();
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            HBTextView(
-              data: strings.getText(key: 'something_went_wrong'),
-              style: TextStyles.getHeadingH4Style(),
-              textColor: HBColors.blackHigh,
-              textAlignment: TextAlign.center,
-            ),
-            SizedBox(height: Dimens.dimen_16),
-            HBButton(
-              buttonType: ButtonType.primary,
-              buttonState: ButtonState.defaultState,
-              buttonSize: ButtonSize.half,
-              onPressed: _load,
-              label: strings.getText(key: 'retry'),
-            ),
-          ],
         ),
       ),
     );
