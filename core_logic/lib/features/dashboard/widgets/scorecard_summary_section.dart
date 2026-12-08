@@ -47,12 +47,14 @@ class ScorecardSummarySection extends StatelessWidget {
             border: Border.all(color: HBColors.grayHigh),
             borderRadius: BorderRadius.circular(Dimens.dimen_24),
           ),
-          child: LayoutBuilder(
-            builder: (context, constraints) =>
-                constraints.maxWidth >= _wideLayoutMinWidth
-                    ? _buildWideLayout(context)
-                    : _buildNarrowLayout(context),
-          ),
+          child: !summary.showRankings
+              ? _buildScoreOnly(context)
+              : LayoutBuilder(
+                  builder: (context, constraints) =>
+                      constraints.maxWidth >= _wideLayoutMinWidth
+                          ? _buildWideLayout(context)
+                          : _buildNarrowLayout(context),
+                ),
         ),
       ],
     );
@@ -79,6 +81,7 @@ class ScorecardSummarySection extends StatelessWidget {
         RankedCafeteriasTabsCard(
           topCafeterias: summary.topCafeterias,
           bottomCafeterias: summary.bottomCafeterias,
+          showRankings: summary.showRankings,
           onViewAll: _viewAll(context),
         ),
       ],
@@ -116,6 +119,20 @@ class ScorecardSummarySection extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  /// One scored cafeteria: the score card across the width, then the
+  /// "view all" row, with no rankings beside it.
+  Widget _buildScoreOnly(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _buildScoreCard(),
+        SizedBox(height: Dimens.dimen_12),
+        _buildViewAll(context),
+      ],
     );
   }
 

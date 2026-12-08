@@ -15,7 +15,10 @@ class CafeScoreResponse {
   final List<CafeteriaRank> best;
   final List<CafeteriaRank> worst;
 
+  /// Why the backend left the rankings empty: `no_scores` or `single_cafe`.
   final String? rankingsHiddenReason;
+
+  static const String _singleCafe = 'single_cafe';
 
   const CafeScoreResponse({
     required this.score,
@@ -74,6 +77,7 @@ class CafeScoreResponse {
         topCafeterias: best,
         bottomCafeterias: worst,
         noScoreMessage: noScoreMessage,
+        showRankings: rankingsHiddenReason != _singleCafe,
       );
 
   // TODO: ranking item keys are unconfirmed; the API returned empty lists.

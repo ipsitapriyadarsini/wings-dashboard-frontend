@@ -13,17 +13,22 @@ import '../cafeteria_rank_row.dart';
 
 /// Phone version of the Top/Bottom 3 cafeterias: one card with a tab switch
 /// between the two lists, and a "View all scorecards" link underneath.
-/// The link is greyed out and does nothing while [onViewAll] is null.
+/// The link is greyed out and does nothing while [onViewAll] is null. Without
+/// [showRankings] the card holds the link alone.
 class RankedCafeteriasTabsCard extends StatefulWidget {
   final List<CafeteriaRank> topCafeterias;
   final List<CafeteriaRank> bottomCafeterias;
   final VoidCallback? onViewAll;
+
+  /// False when there is nothing to rank, e.g. one scored cafeteria.
+  final bool showRankings;
 
   const RankedCafeteriasTabsCard({
     super.key,
     required this.topCafeterias,
     required this.bottomCafeterias,
     required this.onViewAll,
+    this.showRankings = true,
   });
 
   @override
@@ -52,10 +57,12 @@ class _RankedCafeteriasTabsCardState extends State<RankedCafeteriasTabsCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          _buildTabs(strings),
-          SizedBox(height: Dimens.dimen_8),
-          _buildRows(strings, cafeterias, dotColor),
-          SizedBox(height: Dimens.dimen_8),
+          if (widget.showRankings) ...[
+            _buildTabs(strings),
+            SizedBox(height: Dimens.dimen_8),
+            _buildRows(strings, cafeterias, dotColor),
+            SizedBox(height: Dimens.dimen_8),
+          ],
           _buildViewAll(context, strings),
         ],
       ),
