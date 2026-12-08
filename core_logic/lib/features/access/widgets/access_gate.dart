@@ -4,6 +4,8 @@ import 'package:core_flutter/core/res/dimens/dimens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../base_widget/base_layout_mobile.dart';
+import '../../../embedded/wings_embedding.dart';
 import '../../dashboard/widgets/dashboard_error_tile.dart';
 import '../bloc/access_cubit.dart';
 import '../bloc/access_state.dart';
@@ -61,13 +63,25 @@ class _AccessGateState extends State<AccessGate> {
   }
 
   /// A blank page with [content] in its middle, for the states that show
-  /// instead of the app.
+  /// instead of the app. Inside a host app it keeps a close button, so a
+  /// user without access can still leave.
   Widget _page(Widget content) {
     return Material(
       color: HBColors.whitePrimary,
-      child: Padding(
-        padding: EdgeInsets.all(Dimens.dimen_24),
-        child: Center(child: content),
+      child: Stack(
+        children: [
+          Padding(
+            padding: EdgeInsets.all(Dimens.dimen_24),
+            child: Center(child: content),
+          ),
+          if (WingsEmbedding.isEmbedded)
+            const SafeArea(
+              child: Align(
+                alignment: Alignment.topRight,
+                child: WingsCloseButton(),
+              ),
+            ),
+        ],
       ),
     );
   }

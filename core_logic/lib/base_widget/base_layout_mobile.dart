@@ -9,12 +9,14 @@ import 'package:core_flutter/core/singleton/singleton.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import '../embedded/wings_embedding.dart';
 import '../features/utils/feature_images.dart';
 import '../utility/hb_router.dart';
 import 'wings_menu.dart';
 
 /// Phone layout: a white header with a menu button and the app name, and the
-/// navigation menu in a drawer.
+/// navigation menu in a drawer. Inside a host app the header also has a
+/// close button that goes back to the host.
 class BaseLayoutMobile extends StatelessWidget {
   const BaseLayoutMobile({
     super.key,
@@ -74,6 +76,9 @@ class BaseLayoutMobile extends StatelessWidget {
         style: TextStyles.getHeadingH4Style(),
         textColor: HBColors.blackHigh,
       ),
+      actions: [
+        if (WingsEmbedding.isEmbedded) const WingsCloseButton(),
+      ],
     );
   }
 }
@@ -125,6 +130,27 @@ class _MenuDrawer extends StatelessWidget {
               SizedBox(height: Dimens.dimen_2),
             ],
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Leaves the dashboard and goes back to the app it was opened from. Needed
+/// on iOS, which has no back button.
+class WingsCloseButton extends StatelessWidget {
+  const WingsCloseButton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(right: Dimens.dimen_8),
+      child: IconButton(
+        onPressed: WingsEmbedding.onExit,
+        icon: Icon(
+          Icons.close_rounded,
+          color: HBColors.purplePrimary,
+          size: Dimens.dimen_24,
         ),
       ),
     );

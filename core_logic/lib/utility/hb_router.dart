@@ -102,9 +102,11 @@ class HBRouter {
     );
   }
 
-  HBRouter() {
+  /// [navigatorKey] is for the dashboard inside another app, whose own
+  /// navigator already holds the shared [NavigationService] key.
+  HBRouter({GlobalKey<NavigatorState>? navigatorKey}) {
     router = GoRouter(
-      navigatorKey: NavigationService.navigatorKey,
+      navigatorKey: navigatorKey ?? NavigationService.navigatorKey,
       debugLogDiagnostics: true,
       initialLocation: AppRoutes.dashboard.fullPath,
       errorBuilder: (context, state) => Scaffold(
