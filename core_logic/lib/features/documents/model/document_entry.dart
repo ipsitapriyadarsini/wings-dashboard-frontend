@@ -4,9 +4,17 @@ import '../shared/model/table_entity.dart';
 import 'document_category.dart';
 
 class DocumentEntry extends Equatable implements TableEntry {
+  static const String _noValue = '--';
+
   final String name;
   final String startDate;
   final String endDate;
+
+  /// For an incident only (else "--"): when it happened (`valid_from`) and
+  /// when it was resolved (`valid_till`), as Nexus reads them.
+  final String incidentDate;
+  final String resolutionDate;
+
   final DateTime? expiryDate;
   final String? uploadedBy;
   final String? vendorName;
@@ -19,6 +27,8 @@ class DocumentEntry extends Equatable implements TableEntry {
     required this.name,
     required this.startDate,
     required this.endDate,
+    this.incidentDate = _noValue,
+    this.resolutionDate = _noValue,
     required this.expiryDate,
     required this.uploadedBy,
     required this.vendorName,
@@ -32,14 +42,17 @@ class DocumentEntry extends Equatable implements TableEntry {
     final category = DocumentCategoryExtension.fromValue(json['type']);
     // `upload_date` is when the document was created on the server.
     final uploadedDate = _parseDate(json['upload_date']);
+    final isIncident = category == DocumentCategory.incident;
     // An incident's `valid_till` is when it was resolved, not an expiry.
-    final expiryDate = category == DocumentCategory.incident
-        ? null
-        : _parseDate(json['valid_till']);
+    final expiryDate = isIncident ? null : _parseDate(json['valid_till']);
     return DocumentEntry(
       name: json['name'],
       startDate: _formatDate(uploadedDate),
       endDate: _formatDate(expiryDate),
+      incidentDate:
+          isIncident ? _formatDate(_parseDate(json['valid_from'])) : _noValue,
+      resolutionDate:
+          isIncident ? _formatDate(_parseDate(json['valid_till'])) : _noValue,
       expiryDate: expiryDate,
       uploadedBy: json['uploaded_by']?.toString() ??
           json['uploaded_by_name']?.toString(),
@@ -64,8 +77,10 @@ class DocumentEntry extends Equatable implements TableEntry {
     return date?.toLocal();
   }
 
+  bool get isIncident => category == DocumentCategory.incident;
+
   static String _formatDate(DateTime? date) {
-    if (date == null) return '--';
+    if (date == null) return _noValue;
     return ScoreDateFormat.dayMonthYear(date);
   }
 
@@ -97,6 +112,8 @@ class DocumentEntry extends Equatable implements TableEntry {
         name,
         startDate,
         endDate,
+        incidentDate,
+        resolutionDate,
         expiryDate,
         uploadedBy,
         vendorName,

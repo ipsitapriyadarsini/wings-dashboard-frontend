@@ -51,6 +51,8 @@
   "documents_column_expiry_date": "Expiry Date",
   "documents_column_status": "Status",
   "documents_column_action": "Action",
+  "documents_incident_date": "Incident Date",
+  "documents_resolution_date": "Resolution Date",
   "documents_download_not_ready": "Document is yet to be generated",
   "last_week": "Last Week",
   "cafeteria_score": "Cafeteria Score",
